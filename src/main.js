@@ -22,13 +22,17 @@ import { Particles } from './fx/particles.js';
 import { Effects } from './fx/effects.js';
 import { Lamps } from './fx/lights.js';
 import { Post } from './fx/post.js';
+import { PhonePost } from './fx/post-phone.js';
+import { PHONE } from './game/device.js';
+import { PhoneQuality } from './game/pace.js';
+import { lighten } from './cars/lite.js';
 import { buildCar } from './cars/cars.js';
 import { CARS } from './cars/specs.js';
 import { Input } from './game/input.js';
 import { Rig, VIEW_NAMES } from './game/camera.js';
 import { Sound } from './game/audio.js';
 import { Mirror } from './game/mirror.js';
-import { Quality, LEVELS } from './game/quality.js';
+import { Quality } from './game/quality.js';
 import { Guide } from './game/route.js';
 import { Runner, STOPS } from './game/missions.js';
 import { putCargo } from './game/cargo.js';
@@ -38,31 +42,34 @@ import { load, store } from './game/save.js';
 import { Hud, el } from './ui/hud.js';
 import { Menus } from './ui/menus.js';
 import { Touch } from './ui/touch.js';
+import { Pad } from './ui/pad.js';
 import { paintMap } from './ui/map.js';
 import { clamp } from './util.js';
 
 const view = document.getElementById('view'), ui = document.getElementById('ui'), S = load(), ERA = { lights: true, driver: { hat: 'cap', coat: 0x4c5238 }, dust: 0x5a4630 };
 const boot = el('<div class="boot"><h1>Rasputitsa</h1><div class="bar"><i></i></div><p>Laying out the valley</p></div>'), curtain = el('<div class="fade"></div>'); ui.append(curtain, boot);
 const step = async (p, s) => { boot.querySelector('i').style.width = `${Math.round(p * 100)}%`; if (s) boot.querySelector('p').textContent = s; await new Promise((r) => setTimeout(r, 0)); };
+// A phone may take the graphics chip away, mostly while another app is open. Save, load again, and start lighter if it keeps happening.
+const lost = () => { if (window.G0?.playing) window.G0.save(); let n = 1; try { n = +(sessionStorage.getItem('lost') ?? 0) + 1; sessionStorage.setItem('lost', n); } catch { /* private window */ } if (n > 3) { ui.append(boot); boot.classList.remove('off'); fail('The picture was lost', 'The phone keeps taking the graphics chip away from the game. Your progress is saved. Close other apps and open the page again.'); return; } const go = () => location.reload(); if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else go(); };
 const fail = (h, t) => { boot.innerHTML = `<h1>${h}</h1><p style="max-width:34em">${t}</p>`; };
 
 async function start() {
   await step(0.02); await Promise.all(['700 40px "PT Sans Narrow"', '400 40px "PT Sans Narrow"', '400 20px "PT Sans"'].flatMap((f) => [document.fonts.load(f, 'Kedrovka'), document.fonts.load(f, 'Кедровка')])).catch(() => {});
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: view, antialias: false, powerPreference: 'high-performance', stencil: false }); } catch { fail('No 3D here', 'This game needs WebGL 2. Turn on hardware acceleration in the browser settings, or try another browser.'); return; }
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); location.reload(); });
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = PHONE ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false; view.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (PHONE) lost(); else location.reload(); });
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.12, 1600), terrain = new Terrain(); await terrain.build((p) => step(0.05 + p * 0.4));
   await step(0.47, 'Hanging the clouds'); const sky = new Sky(scene, renderer), tex = plantTextures(); await step(0.55, 'Planting the forest'); const forest = new Forest(scene, terrain, tex, renderer); await step(0.66, 'Building the village'); const world = new World(terrain, forest), props = new Props(scene, terrain, world, forest);
-  await step(0.76, 'Mixing the mud'); terrain.bakeCanopy(); terrain.textures(); U.tH.value = terrain.tH; U.tN.value = terrain.tN; U.tS.value = terrain.tS; U.tD.value = terrain.tD; const baked = bakeGround(renderer); U.tA.value = baked.albedo; U.tNr.value = baked.normal; const ground = new Ground(scene, terrain), water = new Water(scene, terrain, bakeRipples(renderer)), plants = new Plants(scene, tex), rain = new Rain(scene), parts = new Particles(scene, (x, z) => Math.max(terrain.height(x, z), terrain.water(x, z)));
-  await step(0.84, 'Printing the map'); const sheet = paintMap(terrain); await step(0.9, 'Warming up the engine'); const post = new Post(renderer), effects = new Effects(parts, water, terrain), lamps = new Lamps(scene), rig = new Rig(camera, terrain, world), sound = new Sound(), mirror = new Mirror(), winch = new Winch(scene, world), guide = new Guide(); winch.anchors = props.anchors;
+  await step(0.76, 'Mixing the mud'); terrain.bakeCanopy(); terrain.textures(); U.tH.value = terrain.tH; U.tN.value = terrain.tN; U.tS.value = terrain.tS; U.tD.value = terrain.tD; const baked = bakeGround(renderer, PHONE ? 512 : 1024); U.tA.value = baked.albedo; U.tNr.value = baked.normal; const ground = new Ground(scene, terrain), water = new Water(scene, terrain, bakeRipples(renderer)), plants = new Plants(scene, tex, terrain), rain = new Rain(scene), parts = new Particles(scene, (x, z) => Math.max(terrain.height(x, z), terrain.water(x, z)));
+  await step(0.84, 'Printing the map'); const sheet = paintMap(terrain); await step(0.9, 'Warming up the engine'); const post = PHONE ? new PhonePost(renderer) : new Post(renderer), effects = new Effects(parts, water, terrain), lamps = new Lamps(scene), rig = new Rig(camera, terrain, world), sound = new Sound(), mirror = new Mirror(), winch = new Winch(scene, world), guide = new Guide(); winch.anchors = props.anchors;
 
   const G = { renderer, scene, camera, terrain, sky, forest, ground, water, plants, rain, parts, world, props, post, effects, lamps, rig, sound, mirror, winch, guide, sheet, S, U, THREE, focus: new THREE.Vector3(), fwd: new THREE.Vector3(1, 0, 0), playing: false, aim: null, aimT: 0, flipped: 0, weatherT: 240, frames: 0, time: 0, STOPS };
-  if (import.meta.env.DEV) window.G = G;
-  G.act = (a) => act(a); G.input = new Input(view, (a) => act(a)); G.quality = new Quality({ post, plants, forest, sky, ground, effects, lamps, camera }, S.set); G.runner = new Runner(G); const hud = (G.hud = new Hud(ui, G)), menus = (G.menus = new Menus(ui, G)); new Touch(ui, G); ui.append(curtain, boot); addEventListener('resize', () => { G.quality.resize(); menus.mapDraw?.(); });
-  G.ui = { job: (r) => hud.job(r), progress: (k, t) => hud.progress(k, t), report: (r) => setTimeout(() => menus.report(r), 1500), failed: (id) => menus.failed(id) }; G.say = (t, w) => hud.say(t, w); G.portrait = (id) => portrait(G, id, ERA);
+  if (import.meta.env.DEV) window.G = G; if (PHONE) window.G0 = { get playing() { return G.playing; }, save: () => G.save() };
+  G.act = (a) => act(a); G.input = new Input(view, (a) => act(a)); G.quality = new (PHONE ? PhoneQuality : Quality)({ post, plants, forest, sky, ground, effects, lamps, camera, rain }, S.set); G.runner = new Runner(G); const hud = (G.hud = new Hud(ui, G)), menus = (G.menus = new Menus(ui, G)); if (PHONE) G.pad = new Pad(ui, G); else new Touch(ui, G); ui.append(curtain, boot); addEventListener('resize', () => { G.quality.resize(); menus.mapDraw?.(); });
+  G.ui = { job: (r) => hud.job(r), progress: (k, t) => hud.progress(k, t), report: (r) => setTimeout(() => menus.report(r), 1500), failed: (id) => menus.failed(id) }; G.say = (t, w) => hud.say(t, w); G.portrait = (id) => (PHONE ? `./phone/${id}.jpg` : portrait(G, id, ERA)); /* phones show ready photographs, taken by tools/art.mjs */
 
   // --- Vehicles ---
-  const garage = {}; G.useCar = (id, at) => {
-    const old = G.veh; if (old) { S.fuel[old.id] = old.fuel; winch.release(old); scene.remove(G.car.obj); putCargo(G.car, old.id, null); } const car = (garage[id] ??= buildCar(id, CARS[id], ERA, SIM[id])), v = new Vehicle(CARS[id], SIM[id], world); v.id = id; G.car = car; G.veh = v; winch.car = car; scene.add(car.obj); car.obj.traverse((o) => { if (o.isMesh && o.userData.noShadow) o.castShadow = false; }); S.car = id; v.fuel = S.fuel[id] ?? 1; sound.voice(id);
+  const garage = {}, make = (id) => (PHONE ? lighten(buildCar(id, CARS[id], ERA, SIM[id])) : buildCar(id, CARS[id], ERA, SIM[id])); G.useCar = (id, at) => {
+    const old = G.veh; if (old) { S.fuel[old.id] = old.fuel; winch.release(old); scene.remove(G.car.obj); putCargo(G.car, old.id, null); } const car = (garage[id] ??= make(id)), v = new Vehicle(CARS[id], SIM[id], world); v.id = id; G.car = car; G.veh = v; winch.car = car; scene.add(car.obj); car.obj.traverse((o) => { if (o.isMesh && o.userData.noShadow) o.castShadow = false; }); S.car = id; v.fuel = S.fuel[id] ?? 1; sound.voice(id);
     const p = at ?? (old ? { x: old.pos.x, z: old.pos.z, yaw: Math.atan2(-G.fwd.z, G.fwd.x), y: world.onDeck(old.pos.x, old.pos.z) ? world.bridge.y : null } : { x: -6, z: 112, yaw: 2.83 }); if (old && !at) { const q = clearSpot(p.x, p.z, id === 'gaz66' ? 3.4 : 2.4); if (q) { p.x = q.x; p.z = q.z; p.yaw = q.yaw; p.y = q.y; } } place(p); G.fit(); if (G.runner.active && G.runner.step === 'go') G.setCargo(G.runner.job);
   };
   const place = (p) => { const v = G.veh; v.reset(p.x, p.z, p.yaw, p.y ?? null); v.knock = 0; G.fwd.set(1, 0, 0).applyQuaternion(v.q); rig.base = p.yaw; rig.yaw = 0; rig.fresh = true; trail.length = 0; G.flipped = 0; G.aimT = 0; G.aim = null; };
@@ -96,18 +103,22 @@ async function start() {
   // --- Weather, saving, starting ---
   G.autoLamps = () => { lamps.want = sky.goal().dark > 0.5; }; { const set = sky.set.bind(sky); sky.set = (t, s, now) => { const d = sky.goal().dark; set(t, s, now); if (sky.goal().dark !== d) G.autoLamps(); }; }
   G.save = () => { const v = G.veh; S.fuel[v.id] = v.fuel; S.dirt = effects.dirt; S.pos = { x: v.pos.x, z: v.pos.z, yaw: Math.atan2(-G.fwd.z, G.fwd.x), air: v.air, mode: v.mode, y: world.onDeck(v.pos.x, v.pos.z) ? world.bridge.y : null }; S.job = G.runner.pack(); S.route = guide.goal && !G.runner.active ? guide.goal : null; return store(S); };
-  G.play = (quiet) => { const first = !S.met; G.playing = true; S.met = true; rig.fresh = true; rig.yaw = 0; rig.pitch = 0.2; hud.show(true); sound.start(); if (first && !quiet) { sound.crank(); G.say('Kedrovka motor pool to the new driver. Can you hear me? Good.'); G.say('Take the car round the village, get a feel for her. When you want work, press J and I will read you the orders.'); G.say('If you sink, stop digging. Lower the tyres, or put the winch on a tree.'); } G.save(); };
+  G.play = (quiet) => { const first = !S.met; if (!G.playing) G.pad?.begin(); G.playing = true; G.pad?.show(true); S.met = true; rig.fresh = true; rig.yaw = 0; rig.pitch = 0.2; hud.show(true); sound.start(); if (first && !quiet) { sound.crank(); G.say('Kedrovka motor pool to the new driver. Can you hear me? Good.'); G.say('Take the car round the village, get a feel for her. When you want work, ' + (PHONE ? 'tap Menu' : 'press J') + ' and I will read you the orders.'); G.say('If you sink, stop digging. Lower the tyres, or put the winch on a tree.'); } G.save(); };
   G.restart = () => { G.runner.cancel(true); guide.clear(); G.playing = false; hud.show(false); effects.dirt = 0.12; begin(); };
   const begin = () => { sky.set(S.time, S.sky, true); G.autoLamps(); const p = S.pos, id = CARS[S.car] && SIM[S.car] ? S.car : 'uaz'; if (G.veh) { scene.remove(G.car.obj); G.veh = null; } G.useCar(id, p && Math.abs(p.x) < 505 && Math.abs(p.z) < 505 ? p : { x: -6, z: 112, yaw: 2.83 }); if (p) { G.veh.air = p.air ?? 1; if (SIM[id].modes.includes(p.mode)) G.veh.mode = p.mode; } effects.dirt = S.dirt; effects.wheelDirt = S.dirt + 0.1; rig.view = VIEW_NAMES[S.view] ? S.view : 'chase'; if (S.job) G.runner.resume(S.job); else if (S.route) guide.set(G.veh, S.route.x, S.route.z, S.route.avoid ?? [], S.route.name); };
 
+  // Phones: let the graphics chip prepare all surfaces side by side, and later, behind the title, the same ones for driving with lamps.
+  const prepare = () => { renderer.setRenderTarget(post.rt); return Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 15000))]).catch(() => {}); };
+  const prepareLamps = () => { const list = [...scene.children]; let i = 0; const next = () => { if (lamps.spot.visible || i >= list.length) return; const t = performance.now(), rt = renderer.getRenderTarget(); renderer.setRenderTarget(post.rt); lamps.spot.visible = true; while (i < list.length && performance.now() - t < 6) { try { renderer.compile(list[i++], camera, scene); } catch { /* it will be prepared when first seen */ } } lamps.spot.visible = false; renderer.setRenderTarget(rt); setTimeout(next, 60); }; setTimeout(next, 2500); };
+
   // Cars that live in the village.
-  const parked = []; for (const [id, x, z, yaw] of [['volga', 14.5, 113, 2.2], ['pobeda', -39, 139, 0.6]]) { const c = buildCar(id, CARS[id], ERA), n = new THREE.Vector3(), X = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), Z = new THREE.Vector3(), q = new THREE.Quaternion(); terrain.normal(x, z, n); X.addScaledVector(n, -n.dot(X)).normalize(); Z.crossVectors(X, n); q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, n, Z)); c.driver.visible = false; c.mud.uMud.value.set(0.25, 0.4, 0.8, 0); c.update({ pos: new THREE.Vector3(x, terrain.height(x, z), z).addScaledVector(n, CARS[id].phys.comY - 0.02), q, vel: new THREE.Vector3(), v: 0, rpm: 0, fuel: 0.5, steerIn: 0, wheels: [0, 1, 2, 3].map(() => ({ steer: 0, rot: 0, c: 0 })) }, 0.1, 0, 0); scene.add(c.obj); world.box(x, z, yaw, 2.2, 0.85, -99, 999); forest.clear(x, z, 4); parked.push({ c, x, z }); await step(0.94); }
+  const parked = []; for (const [id, x, z, yaw] of [['volga', 14.5, 113, 2.2], ['pobeda', -39, 139, 0.6]]) { const c = PHONE ? lighten(buildCar(id, CARS[id], { ...ERA, still: true }), true) : buildCar(id, CARS[id], ERA), n = new THREE.Vector3(), X = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)), Z = new THREE.Vector3(), q = new THREE.Quaternion(); terrain.normal(x, z, n); X.addScaledVector(n, -n.dot(X)).normalize(); Z.crossVectors(X, n); q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, n, Z)); c.driver.visible = false; c.mud.uMud.value.set(0.25, 0.4, 0.8, 0); c.update({ pos: new THREE.Vector3(x, terrain.height(x, z), z).addScaledVector(n, CARS[id].phys.comY - 0.02), q, vel: new THREE.Vector3(), v: 0, rpm: 0, fuel: 0.5, steerIn: 0, wheels: [0, 1, 2, 3].map(() => ({ steer: 0, rot: 0, c: 0 })) }, 0.1, 0, 0); scene.add(c.obj); world.box(x, z, yaw, 2.2, 0.85, -99, 999); forest.clear(x, z, 4); parked.push({ c, x, z }); await step(0.94); }
   begin(); hud.show(false);
 
   // --- One frame ---
   let saveT = 0, slow = 0, lastKnock = 0, aimClock = 0;
   G.tick = (dt, draw = true, forced = null) => {
-    const v = G.veh, car = G.car, paused = menus.pauses, live = G.playing && !paused, inp = forced ?? G.input.read(); G.time += dt; if (!paused) U.uTime.value += dt;
+    const v = G.veh, car = G.car, paused = menus.pauses || G.hold, live = G.playing && !paused, inp = forced ?? G.input.read(); G.time += dt; if (!paused) U.uTime.value += dt;
     if (!paused) {
       if (live) {
         // Tyre pressure
@@ -126,10 +137,10 @@ async function start() {
         if ((saveT += dt) > 5) { saveT = 0; G.save(); }
       }
     }
-    const inside = rig.view === 'driver' && G.playing && menus.open !== 'title'; car.driver.visible = !inside; rig.update(v, car, dt, G.input.look, !G.playing); const f = G.focus.copy(v.pos); U.uFocus.value.copy(f); sky.update(dt, f); terrain.wet = 0.92 + 0.08 * U.uWet.value; lamps.update(v, car, dt, v.brake ?? 0, inside, rain, sky.cur.dark); car.update(v, dt, lamps.on, v.brake ?? 0); winch.update(v); rain.u.uIn.value = inside ? 1 : 0; rain.u.uCol.value.copy(U.uFogA.value).multiplyScalar(1.5); rain.u.uVel.value.copy(v.vel); if (!paused) { parts.update(dt); props.update(dt, f, parts, sky.cur.dark, G.time); } marker(); for (const p of parked) p.c.obj.visible = Math.hypot(p.x - f.x, p.z - f.z) < 170;
+    const inside = rig.view === 'driver' && G.playing && menus.open !== 'title'; car.driver.visible = !inside; car.detail?.(rig.view !== 'chase' && G.playing); rig.update(v, car, dt, G.input.look, !G.playing); const f = G.focus.copy(v.pos); U.uFocus.value.copy(f); sky.update(dt, f); terrain.wet = 0.92 + 0.08 * U.uWet.value; lamps.update(v, car, dt, v.brake ?? 0, inside, rain, sky.cur.dark); car.update(v, dt, lamps.on, v.brake ?? 0); winch.update(v); rain.u.uIn.value = inside ? 1 : 0; rain.u.uCol.value.copy(U.uFogA.value).multiplyScalar(1.5); rain.u.uVel.value.copy(v.vel); if (!paused) { parts.update(dt); props.update(dt, f, parts, sky.cur.dark, G.time); } marker(); for (const p of parked) p.c.obj.visible = Math.hypot(p.x - f.x, p.z - f.z) < 170;
     sound.update(dt, { v, live, inside, rain: U.uRain.value, river: terrain.river(v.pos.x, v.pos.z), wind: U.uWind.value, splash: effects.splash ?? 0, churn: effects.churn ?? 0, hiss: G.airBusy, winch: !!(v.rope && (v.rope.pull || v.rope.slack)), tension: v.rope ? v.rope.tension / v.sim.winch : 0, horn: live && inp.horn, birds: sky.time === 'night' ? 0 : 1 - U.uRain.value });
-    if (draw && menus.open !== 'map') { G.frames++; renderer.info.reset(); terrain.sync(renderer, f.x, f.z, 2); mirror.render(G, inside, LEVELS[G.quality.level].mirror); ground.update(camera, f); forest.update(camera, f); post.render(scene, camera, sky); }
-    if (G.playing) { slow += dt; const s = slow > 0.09; if (s) slow = 0; if (!paused) hud.update(dt, s); }
+    if (draw && menus.open !== 'map') { G.frames++; renderer.info.reset(); terrain.sync(renderer, f.x, f.z, PHONE ? 1 : 2); mirror.render(G, inside, G.quality.levels[G.quality.level].mirror); ground.update(camera, f); forest.update(camera, f); if (PHONE) plants.update(camera, f); post.render(scene, camera, sky); }
+    if (G.playing) { slow += dt; const s = slow > 0.09; if (s) slow = 0; if (!paused) hud.update(dt, s); if (PHONE && s) G.pad.update(); }
   };
   const IDLE = { drive: 0, steer: 0, hand: true };
 
@@ -138,11 +149,11 @@ async function start() {
   const flag = new THREE.Group(); { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 3.4, 8).translate(0, 1.7, 0), new THREE.MeshStandardMaterial({ color: 0xe8e0c8, roughness: 0.7 })), cl = new THREE.PlaneGeometry(1.1, 0.7, 10, 4).translate(0.58, 3, 0), m = new THREE.MeshStandardMaterial({ color: 0xd23c1e, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x501004, emissiveIntensity: 0.5 }); const c = new THREE.Mesh(cl, m); c.userData.base = cl.attributes.position.array.slice(); pole.castShadow = c.castShadow = true; flag.add(pole, c); flag.userData.cloth = c; flag.visible = false; scene.add(flag); }
   function marker() { const t = G.playing && G.runner.job && G.runner.job.kind !== 'rescue' ? G.runner.target : null; ring.visible = flag.visible = !!t; if (!t) return; if (ringAt !== t.id) { ringAt = t.id; const p = ringG.attributes.position; for (let i = 0; i < ringN; i++) { const a = (i / ringN) * 6.2832; [5.3, 5.52].forEach((r, k) => { const x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r; p.setXYZ(i * 2 + k, x, terrain.height(x, z) + 0.06, z); }); } p.needsUpdate = true; flag.position.set(t.x + 5.4, terrain.height(t.x + 5.4, t.z), t.z); } ring.material.color.setScalar(1).setHex(0xff4a24).multiplyScalar(sky.cur.dark > 0.9 ? 0.5 : 1.1 + 0.3 * Math.sin(G.time * 3)); const c = flag.userData.cloth, p = c.geometry.attributes.position, b = c.userData.base; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 5 - G.time * 5) * 0.09 * x * (0.4 + U.uWind.value)); } p.needsUpdate = true; }
 
-  await step(0.97, 'Warming up the engine'); G.tick(0.016); await step(1); for (let i = 0; i < 3; i++) G.tick(0.016);
-  menus.title(); boot.classList.add('off'); setTimeout(() => boot.remove(), 900);
+  await step(0.97, 'Warming up the engine'); if (PHONE) { G.tick(0.016, false); await prepare(); } G.tick(0.016); await step(1); for (let i = 0; i < 3; i++) G.tick(0.016);
+  menus.title(); if (PHONE) prepareLamps(); boot.classList.add('off'); setTimeout(() => boot.remove(), 900);
   // Development only: run the game by hand, n frames of 1/60 s, drawing the last one.
   if (import.meta.env.DEV) G.step = (n = 60, inp = null, draw = true) => { G.manual = true; for (let i = 0; i < n; i++) G.tick(1 / 60, draw && i === n - 1, inp && { drive: 0, steer: 0, hand: false, analog: false, pull: false, slack: false, air: 0, horn: false, ...inp }); };
-  let last = performance.now(); const loop = (now) => { const real = (now - last) / 1000; last = now; G.quality.tick(real, menus.open === 'map'); if (!G.manual) G.tick(clamp(real, 0.001, 0.1)); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
-  addEventListener('pagehide', () => { if (G.playing) G.save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.playing) G.save(); sound.ctx?.suspend(); } else sound.ctx?.resume(); });
+  let last = performance.now(); const loop = (now) => { const real = (now - last) / 1000; last = now; G.quality.tick(real, menus.open === 'map'); if (!G.manual) G.tick(clamp(real, 0.001, 0.1)); requestAnimationFrame(loop); }; if (PHONE) { const beat = (now) => { requestAnimationFrame(beat); const idle = !!menus.pauses || !!G.hold; if (!G.quality.due(now, idle)) return; const real = (now - last) / 1000; last = now; G.quality.tick(real, idle || !G.playing); if (!G.manual) G.tick(clamp(real, 0.001, 0.1)); }; requestAnimationFrame(beat); } else requestAnimationFrame(loop);
+  addEventListener('pagehide', () => { if (G.playing) G.save(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G.playing) G.save(); if (PHONE && G.playing && !menus.open) menus.pause(); sound.ctx?.suspend(); } else sound.ctx?.resume(); });
 }
 start().catch((e) => { console.error(e); fail('Something broke', 'The game could not start. Reload the page. If it happens again, send the text in the browser console to the author.'); });

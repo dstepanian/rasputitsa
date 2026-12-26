@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U, addShared, FOG_GLSL } from './shared.js';
 import { lerp, clamp, smooth } from '../util.js';
+import { PHONE, bright } from '../game/device.js';
 
 const C = (h) => new THREE.Color(h);
 // Four times of day. `mist` is the colour away from the sun, `glow` the colour towards it.
@@ -32,10 +33,10 @@ export class Sky {
           vec4 m=mistAt(vec3(0.,uFogP.z+6.,0.),vec3(d.x,max(d.y,.0),d.z),1400.); c=mix(c,m.rgb,m.a);
           if(uTree>.5){ float a=atan(d.z,d.x),e=.16+.12*n(vec2(a*9.,1.))+.10*n(vec2(a*42.,4.)); c=mix(c,uFogA*.16+vec3(.004,.007,.004),smoothstep(e+.02,e-.03,d.y)); if(d.y<0.)c=mix(c,vec3(.03,.028,.02)*(uFogA+.1),.85); }
           gl_FragColor=vec4(c,1.); }` }));
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), mat); this.dome.frustumCulled = false; this.dome.renderOrder = PHONE ? 9 : -10; scene.add(this.dome);
     // A second dome with a ring of dark forest is only used to light and reflect the world.
-    this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), mat)); this.pm = new THREE.PMREMGenerator(renderer);
-    const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 1)); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2; Object.assign(sun.shadow.camera, { near: 1, far: 260 }); this.shadowSpan(46); scene.add(sun, sun.target);
+    this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), mat)); this.pm = new THREE.PMREMGenerator(renderer); this.plain = PHONE && !bright(renderer);
+    const sun = (this.sun = new THREE.DirectionalLight(0xffffff, 1)); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2; Object.assign(sun.shadow.camera, { near: 1, far: 260 }); this.shadowSpan(46); if (PHONE) { sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.09; } scene.add(sun, sun.target);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x555555, 1); scene.add(this.hemi); scene.fog = new THREE.FogExp2(0x888888, 0.01);
     this.time = 'dawn'; this.sky = 'rain'; this.cur = this.goal(); this.envAge = 9; this.exposure = 1; this.apply(true);
   }
@@ -50,12 +51,13 @@ export class Sky {
     const c = this.cur, u = this.u; U.uSunDir.value.copy(c.dir).normalize(); U.uSunCol.value.copy(c.sun).multiplyScalar(c.sunI * 0.2); U.uFogA.value.copy(c.mist); U.uFogB.value.copy(c.glow); U.uFogP.value.set(c.fog, 0.028, 24, 7); U.uRain.value = c.rain; U.uWet.value = c.wet; U.uWind.value = c.wind;
     u.uTop.value.copy(c.top); u.uLow.value.copy(c.low); u.uCloud.value = c.cloud; u.uCloudCol.value.copy(c.low).lerp(c.top, 0.35).multiplyScalar(0.95); u.uSunVis.value = c.vis;
     this.sun.color.copy(c.sun); this.sun.intensity = c.sunI; this.hemi.color.copy(c.h0); this.hemi.groundColor.copy(c.h1); this.hemi.intensity = c.hemiI; this.scene.environmentIntensity = c.env * 1.6; this.exposure = c.exp;
-    if (env) { this.u.uTree.value = 1; const rt = this.pm.fromScene(this.envScene, 0, 0.1, 100); this.u.uTree.value = 0; this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.envAge = 0; }
+    if (this.plain) { this.hemi.intensity += c.env * 1.1; return; }
+    if (env) { this.u.uTree.value = 1; const rt = this.pm.fromScene(this.envScene, 0, 0.1, 100, { size: PHONE ? 64 : 256 }); this.u.uTree.value = 0; this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.envAge = 0; }
   }
   update(dt, focus) {
     const g = this.goal(), c = this.cur, k = 1 - Math.exp(-dt * 0.35); let far = 0;
     for (const q in g) { if (typeof g[q] === 'number') { far += Math.abs(g[q] - c[q]) / (Math.abs(g[q]) + 0.1); c[q] = lerp(c[q], g[q], k); } else c[q].lerp(g[q], k); }
-    this.envAge += dt; this.apply(far > 0.05 && this.envAge > 1.5);
+    this.envAge += dt; this.apply(far > 0.05 && this.envAge > (PHONE ? 5 : 1.5));
     // Move the shadow window in whole texels, otherwise edges crawl.
     const s = this.sun, px = (this.span * 2) / s.shadow.mapSize.x, d = U.uSunDir.value; V.copy(focus); const right = A.set(-d.z, 0, d.x).normalize(), up = B.crossVectors(d, right), a = Math.round(V.dot(right) / px) * px, b = Math.round(V.dot(up) / px) * px, f = V.dot(d); V.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(d, f); s.target.position.copy(V); s.position.copy(V).addScaledVector(d, 130); s.target.updateMatrixWorld();
   }

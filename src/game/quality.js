@@ -6,11 +6,11 @@ export const LEVELS = [
   { name: 'Ultra', scale: 1, msaa: 4, plants: 3, near: 78, mid: 230, shadow: 4096, span: 70, shafts: true, R0: 11, amount: 1.2, lampShadow: true, mirror: 1, sharp: 2 },
 ];
 export class Quality {
-  constructor(parts, set) { this.p = parts; this.set = set; this.level = 2; this.acc = 0; this.n = 0; this.good = 0; this.bad = 0; this.failed = {}; this.fps = 60; this.apply(set.quality === 'auto' ? 2 : +set.quality); }
+  constructor(parts, set, levels = LEVELS, first = 2) { this.p = parts; this.set = set; this.levels = levels; this.level = first; this.view = document.getElementById('view'); this.acc = 0; this.n = 0; this.good = 0; this.bad = 0; this.failed = {}; this.fps = 60; this.apply(set.quality === 'auto' ? first : Math.min(+set.quality, levels.length - 1)); }
   choose(q) { this.set.quality = q; this.failed = {}; this.good = this.bad = 0; this.apply(q === 'auto' ? this.level : +q); }
-  get name() { return LEVELS[this.level].name; }
+  get name() { return this.levels[this.level].name; }
   apply(i) {
-    this.level = i; const L = LEVELS[i], { post, plants, forest, sky, ground, effects, lamps } = this.p; post.scale = L.scale; post.samples = L.msaa; post.shafts = L.shafts; plants.quality(L.plants); forest.near = L.near; forest.mid = L.mid; ground.R0.value = L.R0; effects.amount = L.amount; const s = sky.sun.shadow; if (s.mapSize.x !== L.shadow) { s.mapSize.set(L.shadow, L.shadow); s.map?.dispose(); s.map = null; } sky.shadowSpan(L.span); lamps.shadows(L.lampShadow); this.resize();
+    this.level = i; const L = this.levels[i], { post, plants, forest, sky, ground, effects, lamps } = this.p; post.scale = L.scale ?? 1; post.samples = L.msaa; post.shafts = L.shafts; plants.quality(L.plants, L.reach); forest.near = L.near; forest.mid = L.mid; if (L.far) forest.far = L.far; ground.R0.value = L.R0; effects.amount = L.amount; const s = sky.sun.shadow; if (s.mapSize.x !== L.shadow) { s.mapSize.set(L.shadow, L.shadow); s.map?.dispose(); s.map = null; } sky.shadowSpan(L.span); forest.span = L.span; if (L.rain) this.p.rain.mesh.geometry.instanceCount = L.rain; lamps.shadows(L.lampShadow); this.resize();
   }
   resize() { const L = LEVELS[this.level], w = innerWidth, h = innerHeight; this.p.post.size(w, h, Math.min(devicePixelRatio || 1, L.sharp ?? 1)); this.p.camera.aspect = w / h; this.p.camera.updateProjectionMatrix(); }
   // Called every frame with the real time it took.

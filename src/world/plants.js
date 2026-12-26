@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { rng } from '../util.js';
 import { addShared, LAND } from './shared.js';
+import { HALF, SIZE } from './map.js';
+import { PHONE } from '../game/device.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 function geo(build) { const p = [], u = [], ix = [], sh = []; build((pts, uvs, tris, s) => { const b = p.length / 3; for (const q of pts) p.push(q.x, q.y, q.z); for (const q of uvs) u.push(...q); for (const s1 of s) sh.push(s1); for (const t of tris) ix.push(t + b); }); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('aS', new THREE.Float32BufferAttribute(sh, 1)); g.setIndex(ix); return g; }
@@ -17,11 +19,14 @@ const PLANTS = [
   { id: 'fireweed', tex: 'fireweed', cell: 1.7, grid: 44, geo: () => crossed(2, 0.62, 1.25, 0.06), scale: [0.6, 1.1], rule: '(1.-smoothstep(.12,.5,can))*smoothstep(.68,.8,n2)*.5' },
 ];
 
+// On a phone the processor lists only the plants that stand in the picture, nearer by, and ferns have fewer leaves.
+const FEW = { fern: 19, grass: 22, dry: 26, berry: 15, fireweed: 26 }; // how far away each is still drawn, in metres
+const smallFern = () => { const r = rng(2); return geo((add) => { for (let i = 0; i < 7; i++) frond(add, (i / 7) * 6.283 + r() * 0.5, 0.82 + r() * 0.35, 0.36, 1.05 + r() * 0.25, 1.5 + r() * 0.5, 3, 0); }); };
 export class Plants {
-  constructor(scene, tex) {
-    this.density = { value: 1 }; this.items = PLANTS.map((p, pi) => {
-      const g = p.geo(), n = p.grid, a = new Float32Array(n * n * 2); let k = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { a[k++] = i; a[k++] = j; } g.setAttribute('aC', new THREE.InstancedBufferAttribute(a, 2)); g.instanceCount = n * n;
-      const m = new THREE.MeshLambertMaterial({ map: tex[p.tex], side: THREE.DoubleSide, alphaTest: 0.4 }); m.alphaToCoverage = true; m.customProgramCacheKey = () => 'plant' + p.id; const reach = { value: (p.grid * p.cell) / 2 };
+  constructor(scene, tex, land) {
+    this.land = land; this.density = { value: 1 }; this.items = PLANTS.map((p, pi) => {
+      const g = PHONE && p.id === 'fern' ? smallFern() : p.geo(), n = p.grid, a = new Float32Array(n * n * 2); let k = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { a[k++] = i; a[k++] = j; } const cells = new THREE.InstancedBufferAttribute(a, 2); if (PHONE) cells.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aC', cells); g.instanceCount = n * n;
+      const m = new THREE.MeshLambertMaterial({ map: tex[p.tex], side: THREE.DoubleSide, alphaTest: 0.4 }); m.alphaToCoverage = !PHONE; m.customProgramCacheKey = () => 'plant' + p.id; const reach = { value: (p.grid * p.cell) / 2 };
       m.onBeforeCompile = (s) => {
         addShared(s, ['tH', 'tN', 'tS', 'tD', 'uFocus', 'uWet', 'uTime', 'uWind', 'uSunCol']); s.uniforms.uDens = this.density; s.uniforms.uReach = reach;
         s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LAND}\nattribute vec2 aC; attribute float aS; uniform float uTime,uWind,uDens,uReach; varying float vS; varying vec3 vT;
@@ -41,8 +46,21 @@ export class Plants {
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vS; varying vec3 vT; uniform float uWet; uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb*=1.75*vS*vT*mix(1.,.8,uWet);').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
           .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 vd=(vec4(normalize(-vViewPosition),0.)*viewMatrix).xyz; reflectedLight.directDiffuse+=diffuseColor.rgb*uSunCol*pow(max(dot(vd,uSunDir),0.),4.)*1.1; }');
       };
-      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; scene.add(mesh); return { ...p, mesh, m, full: n * n };
+      const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; if (PHONE) mesh.renderOrder = 1; scene.add(mesh); return { ...p, mesh, m, full: n * n, reach, cells };
     });
   }
-  quality(q) { this.density.value = [0.4, 0.75, 1, 1.15][q]; for (const it of this.items) it.mesh.visible = q > 0 || it.id === 'fern' || it.id === 'grass'; }
+  quality(q, far) { if (PHONE) { this.density.value = [0.8, 0.9, 1][q]; for (const it of this.items) it.reach.value = Math.min(FEW[it.id] * far * 1.4, (it.grid * it.cell) / 2); return; } this.density.value = [0.4, 0.75, 1, 1.15][q]; for (const it of this.items) it.mesh.visible = q > 0 || it.id === 'fern' || it.id === 'grass'; }
+  // Phones only: which plants are in front of the camera and on ground where they can grow.
+  update(camera, focus) {
+    const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, dx = fx / fl, dz = fz / fl, cx = camera.position.x, cz = camera.position.z, mx = cx + (focus.x - cx) * 0.35, mz = cz + (focus.z - cz) * 0.35, half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, camera.aspect)) + 0.12, cut = fl < 0.5 ? -1 : Math.cos(Math.min(3.1, half)), sf = this.land.surf, can = this.land.canopy;
+    for (const it of this.items) {
+      const c = it.cell, h = Math.floor(it.grid * 0.5), r = it.reach.value * 0.98, R = Math.min(h - 1, Math.ceil(r / c)), i0 = Math.floor(mx / c), j0 = Math.floor(mz / c), a = it.cells.array, fern = it.id === 'fern', dry = it.id === 'dry', berry = it.id === 'berry', open = it.id === 'fireweed'; let k = 0;
+      for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) {
+        const x = (i + 0.5) * c, z = (j + 0.5) * c, px = x - mx, pz = z - mz; if (px * px + pz * pz > r * r) continue; const vx = x - cx, vz = z - cz, d = Math.sqrt(vx * vx + vz * vz); if (d > 2.5 && vx * dx + vz * dz < cut * d - 1.2) continue;
+        const u = Math.round(x + HALF), v = Math.round(z + HALF); if (u < 0 || v < 0 || u >= SIZE || v >= SIZE) continue; const o = (v * SIZE + u) * 4; if (sf[o] > 175 || sf[o + 2] > 175 || sf[o + 3] > 190) continue; const s = can[v * SIZE + u]; if ((fern && s < 40) || (berry && s < 20) || (dry && s > 175 && sf[o + 1] < 90) || (open && s > 150)) continue;
+        a[k++] = i + h; a[k++] = j + h;
+      }
+      const n = k / 2; it.mesh.geometry.instanceCount = n; it.mesh.visible = n > 0; it.cells.clearUpdateRanges(); it.cells.addUpdateRange(0, k); it.cells.needsUpdate = true;
+    }
+  }
 }

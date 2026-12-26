@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U, addShared, LAND, RINGS } from './shared.js';
 import { HALF } from './map.js';
+import { PHONE } from '../game/device.js';
 
 const Q = 16; // quads along one side of a patch
 // The land is drawn as square patches that get finer towards the car, down to 12.5 cm between points, so ruts are real shape.
@@ -11,13 +12,13 @@ export class Ground {
     for (let j = 0; j < Q; j++) for (let i = 0; i < Q; i++) { const a = j * (Q + 1) + i, b = a + Q + 1; (i + j) & 1 ? ix.push(a, b, a + 1, a + 1, b, b + 1) : ix.push(a, b, b + 1, a, b + 1, a + 1); }
     const g = (this.geo = new THREE.InstancedBufferGeometry()); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
     this.max = 900; this.data = new Float32Array(this.max * 4); this.attr = new THREE.InstancedBufferAttribute(this.data, 4); this.attr.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aNode', this.attr);
-    this.R0 = { value: 8.6 }; this.mesh = new THREE.Mesh(g, this.material()); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; scene.add(this.mesh);
+    this.R0 = { value: 8.6 }; this.mesh = new THREE.Mesh(g, this.material()); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; if (PHONE) this.mesh.renderOrder = 2; scene.add(this.mesh);
     this.box = new THREE.Box3(); this.fr = new THREE.Frustum(); this.m = new THREE.Matrix4();
   }
   material() {
     const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), R0 = this.R0; m.customProgramCacheKey = () => 'ground';
     m.onBeforeCompile = (s) => {
-      addShared(s, ['tH', 'tN', 'tS', 'tD', 'tA', 'tNr', 'uFocus', 'uWet', 'uTime', 'uRain']); s.uniforms.uR0 = R0;
+      addShared(s, ['tH', 'tN', 'tS', 'tD', 'tA', 'tNr', 'uFocus', 'uWet', 'uTime', 'uRain']); if (PHONE) s.uniforms.tNo = U.tNo; s.uniforms.uR0 = R0;
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${LAND}\nattribute vec4 aNode; uniform float uR0; varying vec3 vW; varying float vFill;`)
         .replace('#include <beginnormal_vertex>', `
           vec2 gp=aNode.xy+position.xz*aNode.z; float gR=uR0*exp2(aNode.w),gk=clamp((distance(gp,uFocus.xz)/gR-.85)/.11,0.,1.);
@@ -56,6 +57,13 @@ export class Ground {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
         .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gWN,0.)).xyz);')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*mix(1.,.45,landN(vW.xz).b);');
+      if (PHONE) { // the same ground with fewer readings
+        const to = (a, b) => { if (!s.fragmentShader.includes(a)) console.error('ground: ' + a.slice(0, 40)); s.fragmentShader = s.fragmentShader.replace(a, () => b); };
+        to(/float hN\(vec2 p\)\{.*\n?/.exec(s.fragmentShader)[0], 'uniform sampler2D tNo; float hN(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return texture2D(tNo,(i+f+.5)/128.).r; }\n');
+        to('rt=rut(wp); dg=vec2(max(rut(wp+vec2(e,0.)).x,fl)-max(rut(wp-vec2(e,0.)).x,fl),max(rut(wp+vec2(0.,e)).x,fl)-max(rut(wp-vec2(0.,e)).x,fl))/(2.*e)*rk;', 'rt=rut(wp); float r0=max(rt.x,fl); if(far<34.) dg=vec2(max(rut(wp+vec2(e,0.)).x,fl)-r0,max(rut(wp+vec2(0.,e)).x,fl)-r0)/e*rk;');
+        to('if(far<32.){', 'if(far<18.){'); to('smoothstep(32.,15.,far); for(int k=0;k<2;k++)', 'smoothstep(18.,9.,far)*1.4; for(int k=0;k<1;k++)'); to('wp*(k==0?6.3:9.4)+float(k)*3.7', 'wp*6.9');
+        to('float dep=rk>0.?max(0.,fl-rut(wp).x)*rk:0.;', 'float dep=rk>0.?max(0.,fl*rk-rt.x):0.;'); to('landN(vW.xz).b', 'nm.b');
+      }
     };
     return m;
   }

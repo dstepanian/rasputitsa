@@ -214,7 +214,7 @@ export class Terrain {
       if (!s || s.tx !== tx || s.tz !== tz) jobs.push([Math.hypot(tx * TILE + 8 - x, tz * TILE + 8 - z), slot, tx, tz]);
       else if (s.x0 !== undefined) { up(s, s.x0, s.y0, s.x1 - s.x0 + 1, s.y1 - s.y0 + 1); s.x0 = undefined; }
     }
-    jobs.sort((a, b) => a[0] - b[0]);
+    jobs.sort((a, b) => a[0] - b[0]); if (budget < 2) while (jobs.length && jobs[jobs.length - 1][0] > 68) jobs.pop(); /* phones: squares out of sight can wait */
     for (const [, slot, tx, tz] of jobs.slice(0, budget)) { const old = this.shown[slot]; if (old && !old.used) this.tiles.delete(old.tx * 4096 + old.tz), (lastT = null); const t = this.tile(tx, tz); up(t, 0, 0, TN, TN); t.x0 = undefined; this.shown[slot] = t; }
     gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
     return jobs.length;

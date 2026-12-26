@@ -264,7 +264,7 @@ export function buildInterior(id, s, era, mats, ctx) {
   if (ivory) { c.bar([0, 0.01, -0.055], [0.19, 0.045, -0.035], 0.006, CHROME, 'chrome', 8); c.ball(0.016, 0.2, 0.047, -0.034, IVORY, 'lens', 1.2, 1, 1, 16); c.bar([0, 0, -0.06], [-0.16, 0.03, -0.045], 0.0045, CHROME, 'chrome', 8); c.ball(0.01, -0.165, 0.031, -0.044, IVORY, 'lens', 1.4, 1, 1, 14); }
   else if (!metal) { for (const [x, y] of [[-0.17, 0.02], [0.17, 0.02], ...(id === 'zhiguli' ? [[-0.15, 0.05]] : [])]) { c.bar([Math.sign(x) * 0.03, 0, -0.06], [x, y, -0.05], 0.006, BLACK, 'vinyl', 8); c.ball(0.009, x, y, -0.05, BLACK, 'vinyl', 2, 1, 0.8); } }
   hold.add(c.build(mats));
-  hold.updateMatrix(); const toHold = hold.matrix.clone().invert(), arms = buildArms(id, { R, steer, hold, shoulders: ctx.shoulders.map((p) => p.clone().applyMatrix4(toHold)), room: Math.min(...[0, 0.12, 0.24, 0.34].flatMap((o) => [0.6, 0.8, 1].map((q) => inner(sx + o, q)[1]))) + dz, coat: era.driver.coat, mats });
+  hold.updateMatrix(); const toHold = hold.matrix.clone().invert(), arms = era.still ? { update() {} } : buildArms(id, { R, steer, hold, shoulders: ctx.shoulders.map((p) => p.clone().applyMatrix4(toHold)), room: Math.min(...[0, 0.12, 0.24, 0.34].flatMap((o) => [0.6, 0.8, 1].map((q) => inner(sx + o, q)[1]))) + dz, coat: era.driver.coat, mats });
 
   const body = b.build(mats); root.add(body);
   return {

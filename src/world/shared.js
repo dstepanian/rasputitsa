@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PHONE } from '../game/device.js';
 // Uniforms shared by every material in the world. One object, so a change of weather reaches all of them at once.
 export const U = {
   uTime: { value: 0 }, uWet: { value: 1 }, uRain: { value: 1 }, uFocus: { value: new THREE.Vector3() },
@@ -9,6 +10,11 @@ export const U = {
   uPeek: { value: 0 }, // distance to the car: leaves between it and the camera are not drawn
   tH: { value: null }, tN: { value: null }, tS: { value: null }, tD: { value: null }, tRip: { value: null }, tA: { value: null }, tNr: { value: null },
 };
+
+if (PHONE) { // shadows from four reads instead of twenty-five
+  THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace('shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );', 'vec2 sq=shadowCoord.xy*shadowMapSize-.5,sf=fract(sq),st=1./shadowMapSize; sq=(floor(sq)+.5)*st; shadow=mix(mix(texture2DCompare(shadowMap,sq,shadowCoord.z),texture2DCompare(shadowMap,sq+vec2(st.x,0.),shadowCoord.z),sf.x),mix(texture2DCompare(shadowMap,sq+vec2(0.,st.y),shadowCoord.z),texture2DCompare(shadowMap,sq+st,shadowCoord.z),sf.x),sf.y);');
+  const n = 128, d = new Uint8Array(n * n); let a = 1978; for (let i = 0; i < d.length; i++) { a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d) + 0x9e3779b9; d[i] = (a >>> 13) & 255; } const t = new THREE.DataTexture(d, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; U.tNo = { value: t };
+}
 
 const FOG = /* glsl */`
 uniform vec3 uFogA,uFogB,uSunDir; uniform vec4 uFogP;

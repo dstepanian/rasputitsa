@@ -39,7 +39,7 @@ const LAYERS = [
 export function bakeGround(renderer, size = 1024) {
   const opt = { type: THREE.UnsignedByteType, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping };
   const a = new THREE.WebGLArrayRenderTarget(size, size, LAYERS.length, opt), n = new THREE.WebGLArrayRenderTarget(size, size, LAYERS.length, opt);
-  for (const t of [a.texture, n.texture]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); }
+  for (const t of [a.texture, n.texture]) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(size < 1024 ? 2 : 8, renderer.capabilities.getMaxAnisotropy()); }
   const vs = 'varying vec2 u0; void main(){ u0=uv; gl_Position=vec4(position.xy,0.,1.); }', quad = new FullScreenQuad(), old = renderer.getRenderTarget();
   LAYERS.forEach((body, i) => {
     const m = new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: `precision highp float; varying vec2 u0; ${NOISE} void main(){ vec2 u=u0; vec3 col; float h,rough; ${body} gl_FragColor=vec4(sqrt(clamp(col,0.,1.)),clamp(h*.85,0.,1.)); }`, toneMapped: false });
@@ -48,7 +48,7 @@ export function bakeGround(renderer, size = 1024) {
   LAYERS.forEach((body, i) => {
     const m = new THREE.ShaderMaterial({ uniforms: { t: { value: a.texture }, e: { value: 1 / size } }, vertexShader: vs, toneMapped: false, fragmentShader: `precision highp float; precision highp sampler2DArray; varying vec2 u0; uniform sampler2DArray t; uniform float e; ${NOISE}
       float H(vec2 u){ return texture(t,vec3(u,${i}.)).a; } void main(){ vec2 u=u0; vec3 col; float h,rough; { ${body} }
-      vec2 d=vec2(H(u-vec2(e,0.))-H(u+vec2(e,0.)),H(u-vec2(0.,e))-H(u+vec2(0.,e)))*3.2; float s=0.; for(int k=0;k<8;k++){ float a=float(k)*.785; s+=H(u+vec2(cos(a),sin(a))*e*7.); } float ao=clamp(1.-(s/8.-H(u))*2.2,.25,1.);
+      vec2 d=vec2(H(u-vec2(e,0.))-H(u+vec2(e,0.)),H(u-vec2(0.,e))-H(u+vec2(0.,e)))*${(3.2 * size) / 1024}; float s=0.; for(int k=0;k<8;k++){ float a=float(k)*.785; s+=H(u+vec2(cos(a),sin(a))*e*7.); } float ao=clamp(1.-(s/8.-H(u))*2.2,.25,1.);
       vec3 nn=normalize(vec3(d*2.,1.)); gl_FragColor=vec4(nn.xy*.5+.5,rough,ao); }` });
     quad.material = m; renderer.setRenderTarget(n, i); quad.render(renderer); m.dispose();
   });

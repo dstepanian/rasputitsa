@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { U, FOG_GLSL } from '../world/shared.js';
+import { PHONE } from '../game/device.js';
 // Headlamps: one shadow-casting light, two soft beams hanging in the mist, and the glow of the tail lamps.
 export class Lamps {
   constructor(scene) {
-    this.on = 0; this.want = false; const s = (this.spot = new THREE.SpotLight(0xffdfae, 0, 110, 0.72, 0.9, 1.25)); s.castShadow = false; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.6; s.shadow.camera.far = 60; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; scene.add(s, s.target); this.tail = new THREE.PointLight(0xff2a14, 0, 6, 1.8); scene.add(this.tail);
+    this.on = 0; this.want = false; const s = (this.spot = new THREE.SpotLight(0xffdfae, 0, 110, 0.72, 0.9, 1.25)); s.castShadow = false; s.shadow.mapSize.set(1024, 1024); s.shadow.camera.near = 0.6; s.shadow.camera.far = 60; s.shadow.bias = -0.0006; s.shadow.normalBias = 0.04; scene.add(s, s.target); this.tail = new THREE.PointLight(0xff2a14, 0, 6, 1.8); if (!PHONE) scene.add(this.tail); /* every lamp makes every surface dearer */
     const g = new THREE.CylinderGeometry(0.07, 3.4, 15, 28, 10, true); g.translate(0, -7.5, 0); g.rotateZ(Math.PI / 2); // opens along +x
     this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false, uniforms: { uOn: { value: 0 }, uTime: U.uTime, uRain: U.uRain, uFogA: U.uFogA, uFogB: U.uFogB, uFogP: U.uFogP, uSunDir: U.uSunDir, uIn: { value: 0 } },
       vertexShader: 'varying vec3 vP,vN; varying float vX; void main(){ vX=position.x/15.; vec4 w=modelMatrix*vec4(position,1.); vP=w.xyz; vN=normalize(mat3(modelMatrix)*normal); gl_Position=projectionMatrix*viewMatrix*w; }',

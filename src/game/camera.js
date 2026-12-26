@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../util.js';
 import { U } from '../world/shared.js';
+import { PHONE } from './device.js';
 const F = new THREE.Vector3(), W = new THREE.Vector3(), T = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
 export const VIEWS = ['chase', 'hood', 'driver'], VIEW_NAMES = { chase: 'Chase camera', hood: 'Bonnet camera', driver: 'Driver camera' };
 export class Rig {
@@ -34,6 +35,6 @@ export class Rig {
       E.setFromQuaternion(c.quaternion, 'YXZ'); E.z *= drv ? 0.72 : 0.85; c.quaternion.setFromEuler(E);
     }
     if (this.shake > 0) { const s = this.shake * this.shake * 0.035, t = performance.now() * 0.03; c.position.x += Math.sin(t * 1.7) * s; c.position.y += Math.sin(t * 2.3) * s; }
-    this.fov += (fov - this.fov) * (this.fresh ? 1 : 1 - Math.exp(-dt * 4)); if (Math.abs(c.fov - this.fov) > 0.02 || c.near !== near) { c.fov = this.fov; c.near = near; c.updateProjectionMatrix(); } this.fresh = false; c.updateMatrixWorld();
+    if (PHONE && c.aspect < 1.2) fov = Math.min(88, (Math.atan(Math.tan((fov * Math.PI) / 360) * Math.min(2, 1.2 / c.aspect)) * 360) / Math.PI); this.fov += (fov - this.fov) * (this.fresh ? 1 : 1 - Math.exp(-dt * 4)); if (Math.abs(c.fov - this.fov) > 0.02 || c.near !== near) { c.fov = this.fov; c.near = near; c.updateProjectionMatrix(); } this.fresh = false; c.updateMatrixWorld();
   }
 }

@@ -13,7 +13,7 @@ export class Input {
   }
   held(n) { return KEYS[n].some((c) => this.k.has(c)); }
   read() {
-    const c = this.c, t = this.touch, h = (n) => (this.held(n) ? 1 : 0); c.drive = h('gas') - h('back'); c.steer = h('right') - h('left'); c.hand = this.held('hand') || !!t.hand; c.pull = this.held('pull') || !!t.pull; c.slack = this.held('slack') || !!t.slack; c.air = h('airUp') - h('airDown') + t.airUp - t.airDown; c.horn = this.held('horn'); c.analog = false;
+    const c = this.c, t = this.touch, h = (n) => (this.held(n) ? 1 : 0); c.drive = h('gas') - h('back'); c.steer = h('right') - h('left'); c.hand = this.held('hand') || !!t.hand; c.pull = this.held('pull') || !!t.pull; c.slack = this.held('slack') || !!t.slack; c.air = h('airUp') - h('airDown') + t.airUp - t.airDown; c.horn = this.held('horn') || !!t.horn; c.analog = false;
     if (t.gas || t.back) c.drive = t.gas - t.back; if (t.steer) { c.steer = t.steer; c.analog = true; }
     const p = [...(navigator.getGamepads?.() ?? [])].find((g) => g && g.connected && g.buttons.length > 9); if (p) {
       const b = p.buttons, dz = (v) => (Math.abs(v) < 0.13 ? 0 : (v - Math.sign(v) * 0.13) / 0.87), st = dz(p.axes[0]), dr = b[7].value - b[6].value; if (Math.abs(dr) > 0.03) { c.drive = dr; this.last = 'pad'; } if (st) { c.steer = Math.sign(st) * Math.abs(st) ** 1.5; c.analog = true; this.last = 'pad'; }

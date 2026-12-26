@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PHONE } from '../game/device.js';
 import { Builder } from './builder.js';
 import { clamp, lerp, smooth, noise } from '../util.js';
 
@@ -107,7 +108,7 @@ export function buildArms(id, { R, steer, hold, shoulders, room, coat, mats }) {
     // --- Sleeve ---
     const start = w.clone().addScaledVector(fore, D.watch && sg < 0 ? 0.034 : 0.006), up = sh.clone().sub(elbow).normalize(), path = new THREE.CurvePath(), e0 = elbow.clone().addScaledVector(fore, -0.075), e1 = elbow.clone().addScaledVector(up, 0.075);
     path.add(new THREE.LineCurve3(start, e0)); path.add(new THREE.QuadraticBezierCurve3(e0, elbow, e1)); { const s0 = sh.clone().addScaledVector(up, -0.06), s1 = sh.clone().add(V(-sg * 0.075, 0.004, 0.012)); path.add(new THREE.LineCurve3(e1, s0)); path.add(new THREE.QuadraticBezierCurve3(s0, sh, s1)); path.add(new THREE.LineCurve3(s1, sh.clone().setX(0).add(V(0, -0.03, 0.02)))); } // on over the shoulder and into the body
-    const back = V(sg * 0.55, 0.25, 0.85), rows = 110, seg = D.cloth === 'knit' ? 104 : 72, total = path.getLength(), fn = cloth(D.cloth, coat, D.r), P = [], K = [], ix = [], wt = [], c = new THREE.Color(), pts = path.getSpacedPoints(rows);
+    const back = V(sg * 0.55, 0.25, 0.85), rows = PHONE ? 46 : 110, seg = PHONE ? 28 : D.cloth === 'knit' ? 104 : 72, total = path.getLength(), fn = cloth(D.cloth, coat, D.r), P = [], K = [], ix = [], wt = [], c = new THREE.Color(), pts = path.getSpacedPoints(rows);
     for (let i = -2; i <= rows; i++) {
       const j = Math.max(i, 0), T = (pts[j + 1] ?? pts[j]).clone().sub(pts[j - 1] ?? pts[j]).normalize(), nx = back.clone().addScaledVector(T, -back.dot(T)).normalize(), ny = T.clone().cross(nx), s = (j / rows) * total; back.copy(nx);
       for (let q = 0; q <= seg; q++) { const an = (q / seg) * Math.PI * 2 - Math.PI, r = fn(s, an, c) - (i < 0 ? 0.004 : 0), p = pts[i === -2 ? 5 : j].clone().addScaledVector(nx, Math.cos(an) * r).addScaledVector(ny, Math.sin(an) * r * 0.94); P.push(p.x, p.y, p.z); if (i < 0) c.multiplyScalar(0.5); K.push(c.r, c.g, c.b); }

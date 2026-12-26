@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite --port 5200 --strictPort",
     "build": "vite build",
-    "preview": "vite preview --port 5201"
+    "preview": "vite preview --port 5201",
+    "phone": "node tools/wifi.mjs"
   },
   "dependencies": {
     "@fontsource/pt-mono": "^5.0.0",

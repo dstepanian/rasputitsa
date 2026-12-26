@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { PHONE } from './device.js';
+import { lighten } from '../cars/lite.js';
 import { buildCar } from '../cars/cars.js';
 import { CARS } from '../cars/specs.js';
 import { ROADS } from '../world/map.js';
@@ -7,7 +9,7 @@ const N = new THREE.Vector3(), X = new THREE.Vector3(), Z = new THREE.Vector3(),
 // The postman's Zhiguli: too heavy to push, not too heavy for a winch.
 export class Wreck {
   constructor(scene, world) {
-    this.world = world; this.car = buildCar('zhiguli', CARS.zhiguli, { lights: true, driver: { hat: 'cap', coat: 0x31465e } }); this.scene = scene; scene.add(this.car.obj); this.car.mud.uMud.value.set(0.75, 0.9, 1, 0);
+    this.world = world; this.car = buildCar('zhiguli', CARS.zhiguli, { lights: true, still: PHONE, driver: { hat: 'cap', coat: 0x31465e } }); if (PHONE) lighten(this.car, true); this.scene = scene; scene.add(this.car.obj); this.car.mud.uMud.value.set(0.75, 0.9, 1, 0);
     // Beside the track at its lowest wet point, nose towards the track.
     let k = 0, best = 1e9; R16.pts.forEach(([x, z], i) => { const d = Math.hypot(x + 128, z - 266); if (d < best) { best = d; k = i; } }); const a = R16.pts[k], b = R16.pts[k + 6], l = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / l, tz = (b[1] - a[1]) / l; let sd = 1; const at = (s, o) => [a[0] - tz * o * s, a[1] + tx * o * s]; if (world.terrain.height(...at(1, 7)) > world.terrain.height(...at(-1, 7))) sd = -1; const [px, pz] = at(sd, 6.4); world.forest.clear(px, pz, 4.5);
     this.pos = new THREE.Vector3(px, 0, pz); this.yaw = Math.atan2(-(a[1] - pz), a[0] - px) + 0.35; this.vel = new THREE.Vector3(); this.start = this.pos.clone(); this.free = 0; this.near = 0; this.q = new THREE.Quaternion(); this.box = { x: 0, z: 0, yaw: 0, hx: 2, hz: 0.8, y0: -99, y1: 999, box: true, id: -7 }; world.moving.push(this.box); this.veh = { pos: new THREE.Vector3(), q: this.q, vel: new THREE.Vector3(), v: 0, rpm: 0, fuel: 0.5, steerIn: 0, wheels: [0, 1, 2, 3].map(() => ({ steer: 0.3, rot: 0, c: 0 })) }; this.settle(); this.start.copy(this.pos); this.force = new THREE.Vector3();

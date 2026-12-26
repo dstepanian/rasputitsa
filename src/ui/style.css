@@ -22,7 +22,8 @@ kbd { font: 700 12px/1 var(--n); display: inline-block; min-width: 19px; padding
 .title .foot { font: 400 13px/1.5 var(--t); color: rgba(246, 238, 216, .72); max-width: 46em; }
 
 /* While driving */
-.dash { position: absolute; left: 22px; bottom: 20px; display: flex; align-items: flex-end; gap: 16px; pointer-events: none; }
+.dash { isolation: isolate; position: absolute; left: 22px; bottom: 20px; display: flex; align-items: flex-end; gap: 16px; pointer-events: none; }
+.dash::before { content: ''; position: absolute; left: -40px; bottom: -40px; width: 560px; height: 290px; background: radial-gradient(ellipse at 28% 78%, rgba(8, 9, 6, .62), rgba(8, 9, 6, .3) 48%, transparent 70%); z-index: -1; }
 .dial { width: 172px; height: 172px; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .5)); } .dial text { font-family: var(--n); font-weight: 700; fill: #efe6cd; }
 .kit { display: grid; gap: 7px; padding-bottom: 6px; } .kit .row { display: grid; grid-template-columns: 34px 62px auto; align-items: center; gap: 8px; font: 700 15px/1 var(--n); pointer-events: auto; } .kit .row > span:nth-child(2) { opacity: .78; font-weight: 400; } .kit kbd { opacity: .85; justify-self: start; }
 .opts { display: flex; gap: 9px; } .opts i { font-style: normal; opacity: .42; padding: 2px 0; border-bottom: 2.5px solid transparent; } .opts i.on { opacity: 1; border-color: var(--red); } .opts i.no { text-decoration: line-through; opacity: .3; }

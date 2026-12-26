@@ -41,7 +41,7 @@ export class Ground {
           float moss=smoothstep(.42,.75,n1*.75+n0*.35+(1.-canopy)*.42-sf.b*.6-sf.r); layer(1.,.83,uv.yx,moss,.8,col,nr,ao);
           layer(2.,.71,uv+.3,sf.b*(1.-smoothstep(.45,.7,sf.g)*.7),.9,col,nr,ao);
           float muddy=clamp(max(smoothstep(.2,.45,sf.g+n0*.18-.1),rt.y*smoothstep(.06,.2,sf.g)),0.,1.); layer(4.,.62,uv.yx+.1,muddy,1.1,col,nr,ao);
-          layer(3.,1.1,uv+.6,sf.r*(1.-rt.y*.35)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao);
+          layer(3.,1.35,uv+.6,sf.r*(1.-rt.y*.35)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao);
           float steep=max(sf.a,smoothstep(.30,.48,1.-N0.y+n0*.1-.05)); if(steep>.02){ vec2 ru=N0.y>.72?wp:abs(N0.x)>abs(N0.z)?vW.zy:vW.xy; ru*=.42; dUx=dFdx(ru); dUy=dFdy(ru); layer(5.,.62,ru,steep,1.3,col,nr,ao); }
           float macro=.72+.56*hN(wp*.035)*(.6+.8*hN(wp*.21+3.)); vec3 alb=col.rgb*macro*mix(1.12,.72,canopy*(1.-sf.r*.5));
           // Rain: porous ground goes dark, hollows shine.

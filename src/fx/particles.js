@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { U, addShared } from '../world/shared.js';
 import { puff } from '../textures.js';
 // One pool for everything that flies off the wheels: clods of mud, spray, dust, steam and exhaust.
-const MAX = 900;
+const MAX = 1500;
 export class Particles {
   constructor(scene, ground) {
     this.ground = ground; this.p = Array.from({ length: MAX }, () => ({ life: 0 })); this.next = 0; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); g.setIndex([0, 1, 2, 0, 2, 3]);

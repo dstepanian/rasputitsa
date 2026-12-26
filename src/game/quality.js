@@ -1,9 +1,9 @@
 // Picture quality, and the part that picks it by itself from the measured frame rate.
 export const LEVELS = [
   { name: 'Low', scale: 0.7, msaa: 0, plants: 0, near: 20, mid: 70, shadow: 1024, span: 34, shafts: false, R0: 6.2, amount: 0.5, lampShadow: false, mirror: 4 },
-  { name: 'Medium', scale: 0.85, msaa: 4, plants: 1, near: 30, mid: 100, shadow: 2048, span: 42, shafts: true, R0: 7.4, amount: 0.8, lampShadow: false, mirror: 3 },
-  { name: 'High', scale: 1, msaa: 4, plants: 2, near: 44, mid: 135, shadow: 2048, span: 46, shafts: true, R0: 8.6, amount: 1, lampShadow: true, mirror: 2 },
-  { name: 'Ultra', scale: 1, msaa: 4, plants: 3, near: 62, mid: 175, shadow: 4096, span: 60, shafts: true, R0: 10, amount: 1.2, lampShadow: true, mirror: 1, sharp: 1.5 },
+  { name: 'Medium', scale: 0.85, msaa: 4, plants: 1, near: 34, mid: 120, shadow: 2048, span: 42, shafts: true, R0: 7.4, amount: 0.8, lampShadow: false, mirror: 3 },
+  { name: 'High', scale: 1, msaa: 4, plants: 2, near: 58, mid: 175, shadow: 3072, span: 54, shafts: true, R0: 9.4, amount: 1, lampShadow: true, mirror: 2, sharp: 1.25 },
+  { name: 'Ultra', scale: 1, msaa: 4, plants: 3, near: 78, mid: 230, shadow: 4096, span: 70, shafts: true, R0: 11, amount: 1.2, lampShadow: true, mirror: 1, sharp: 2 },
 ];
 export class Quality {
   constructor(parts, set) { this.p = parts; this.set = set; this.level = 2; this.acc = 0; this.n = 0; this.good = 0; this.bad = 0; this.failed = {}; this.fps = 60; this.apply(set.quality === 'auto' ? 2 : +set.quality); }

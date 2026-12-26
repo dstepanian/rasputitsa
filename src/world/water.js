@@ -18,7 +18,7 @@ export class Water {
               // Two copies of the ripples slide with the current and fade over each other, so they never stretch.
               vec2 f=vUv2*vec2(1.,1.); float t=uTime*.5,a=fract(t),b=fract(t+.5),w=abs(a*2.-1.); vec2 da=vec2(sp*2.*(a-.5),0.),db=vec2(sp*2.*(b-.5),0.);
               vec3 na=rip((f-da)*vec2(.13,.2)),nb=rip((f-db)*vec2(.13,.2)+.37); n=mix(na.xy,nb.xy,w)*.55; na=rip((f-da)*vec2(.42,.6)+.2); nb=rip((f-db)*vec2(.42,.6)+.7); n+=mix(na.xy,nb.xy,w)*.5; float sh=smoothstep(.75,.18,dep)*smoothstep(.5,1.6,sp); n*=.38+sh*.5;
-              float fo=mix(texture2D(tRip,(f-da)*vec2(.31,.44)).a,texture2D(tRip,(f-db)*vec2(.31,.44)+.5).a,w); gFoam=smoothstep(.70,.98,fo+sh*.30-.12)*sh*.55; mat2 rot=mat2(vFl.y,vFl.z,-vFl.z,vFl.y); n=rot*n;
+              float fo=mix(texture2D(tRip,(f-da)*vec2(.31,.44)).a,texture2D(tRip,(f-db)*vec2(.31,.44)+.5).a,w); gFoam=smoothstep(.70,.98,fo+sh*.30-.12)*sh*.42; mat2 rot=mat2(vFl.y,vFl.z,-vFl.z,vFl.y); n=rot*n;
             #else
               n=rip(vW.xz*.09+uTime*.008).xy*.35+rip(vW.zx*.21-uTime*.012).xy*.3; n*=.10+.22*uWind*smoothstep(.02,.5,dep);
             #endif

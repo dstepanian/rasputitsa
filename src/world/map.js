@@ -40,7 +40,7 @@ export const ROADS = [
   { a: 'village', b: 's2', kind: 'dirt', w: 2.5, via: [[52, 112], [116, 86]] },
   { a: 's2', b: 'n2', kind: 'trail', w: 2.5, ford: true, via: [[167, 8], [171, -27], [175, -60]] },
   { a: 'n2', b: 'camp', kind: 'dirt', w: 2.3, via: [[216, -128], [202, -172]] },
-  { a: 'camp', b: 'lake', kind: 'trail', w: 2.2, via: [[284, -240], [276, -292]] },
+  { a: 'camp', b: 'lake', kind: 'trail', w: 2.2, pull: 0.0003, via: [[284, -240], [276, -292]] },
   { a: 'camp', b: 'quarry', kind: 'rock', w: 2.3, via: [[172, -256], [112, -260], [70, -312]] },
   { a: 'quarry', b: 'mast', kind: 'rock', w: 2.3, via: [[-52, -362], [-122, -346], [-184, -398]] },
   { a: 'village', b: 'lookout', kind: 'dirt', w: 2.3, via: [[-32, 192], [32, 236], [8, 302], [58, 348]] },

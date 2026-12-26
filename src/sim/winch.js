@@ -12,7 +12,7 @@ export class Winch {
   nose(v) { return v.local(this.car.winch.x, this.car.winch.y, 0, A); }
   scan(v) { // best first: near, and roughly where the car is pointing
     const n = this.nose(v), out = []; F.set(1, 0, 0).applyQuaternion(v.q);
-    const add = (o, x, y, z, r, extra = 0) => { const dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz), c = (dx * F.x + dz * F.z) / (d * Math.hypot(F.x, F.z) + 1e-6); if (d > REACH || d < 1.6 || c < -0.1) return; out.push({ o, x, y, z, r, d, s: Math.abs(d - 11) * 0.05 + (1 - c) * 2.4 + extra }); };
+    const add = (o, x, y, z, r, extra = 0) => { const dx = x - n.x, dz = z - n.z, d = Math.hypot(dx, dz), c = (dx * F.x + dz * F.z) / (d * Math.hypot(F.x, F.z) + 1e-6); if (d > REACH || d < 1.6 || c < -0.1) return; out.push({ o, x, y, z, r, d, s: Math.abs(d - 13) * 0.05 + Math.max(0, 7 - d) * 0.4 + (1 - c) * 2.4 + extra }); };
     for (const t of this.world.forest.around(n.x, n.z, REACH, this.tmp ?? (this.tmp = []))) if (t.solid && !t.gone && t.r > 0.085) add(t, t.x, t.y + 0.75, t.z, t.r, t.r < 0.14 ? 0.5 : 0);
     for (const t of this.anchors) add(t, t.x, t.y, t.z, t.r ?? 0.12, -0.3); for (const t of this.targets) { const h = t.hook(B); add({ body: t }, h.x, h.y, h.z, 0.05, -3); }
     out.sort((a, b) => a.s - b.s); this.list = out.slice(0, 7); if (this.pick >= this.list.length) this.pick = 0; return this.list[this.pick] ?? null;

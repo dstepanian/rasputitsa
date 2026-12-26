@@ -60,7 +60,7 @@ export class Terrain {
     const W = new Float64Array(N * N), WH = new Float64Array(N * N), kinds = { gravel: 1, bridge: 1, dirt: 2, trail: 3, rock: 4 };
     for (const r of ROADS) {
       const n = r.pts.length, g = r.pts.map(([x, z]) => this.height(x, z)), y = g.slice(); y[0] = nodes[r.a]; y[n - 1] = nodes[r.b];
-      const pull = { gravel: 0.0006, dirt: 0.00035, trail: 0.0016, rock: 0.0016, bridge: 0 }[r.kind], st = r.pts.map(([x]) => riverLevel(x));
+      const pull = r.pull ?? { gravel: 0.0006, dirt: 0.00035, trail: 0.0016, rock: 0.0016, bridge: 0 }[r.kind], st = r.pts.map(([x]) => riverLevel(x));
       if (r.kind === 'bridge') for (let i = 0; i < n; i++) y[i] = nodes.bs;
       else for (let it = 0; it < 900; it++) for (const s of [1, 0]) for (let i = 1 + s; i < n - 1; i += 2) { const m = (y[Math.max(0, i - 4)] + y[Math.min(n - 1, i + 4)] + y[i - 1] + y[i + 1]) / 4, fordy = r.ford && Math.hypot(r.pts[i][0] - FORD.x, r.pts[i][1] - FORD.z) < 15; y[i] = fordy ? lerp(m, st[i] - 0.3, 0.2) : lerp(m, g[i], pull); }
       r.y = y;

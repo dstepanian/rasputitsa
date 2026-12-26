@@ -1,4 +1,4 @@
-import { placeById as P } from '../world/map.js';
+import { placeById as P, route } from '../world/map.js';
 // Where to stop at each place to load, unload or refuel.
 export const STOPS = { village: [-18, 115], sawmill: [-345, 27], camp: [234, -205], hut: [417, 290], lookout: [106, 398], lake: [321, -345], quarry: [20, -328], mast: [-270, -399], gully: [-128, 266] };
 const BRIDGE = 2, FORD = 8, MAST = 5, BOG = 14, LOOK = 13, GULLY = 16;
@@ -14,7 +14,7 @@ export const JOBS = [
     say: { load: 'Drums are roped down. She will feel heavy in the corners now.', done: 'Camp reports the drill is turning. They saved you some soup.' } },
   { id: 'postman', title: 'The post is late', from: 'gully', to: 'gully', pay: 70, car: 'UAZ or GAZ-66', time: 'day', sky: 'rain', kind: 'rescue',
     text: 'Semyon the postman took a short cut through the wet gully in a Zhiguli. On summer tyres. With forty letters and somebody\'s birthday cake. Take the winch.', cargo: 'One postman, one Zhiguli',
-    ways: [{ name: 'From the sawmill', avoid: [LOOK, BOG], note: 'Downhill into the gully.' }, { name: 'From the lookout', avoid: [GULLY], note: 'Short clay climb. You arrive from above.', end: 'lookout' }],
+    ways: [{ name: 'From the sawmill', avoid: [LOOK, BOG], note: 'Downhill into the gully.' }, { name: 'From the lookout', avoid: [], note: 'Short clay climb. You arrive from above.', end: 'lookout' }],
     say: { load: 'You found him? Good. Point your bonnet at the Zhiguli, hook the winch to it and pull it on to the track.', done: 'Semyon says the cake is only a little bit flat. Well done.' } },
   { id: 'doctor', title: 'Doctor to the winter hut', from: 'village', to: 'hut', pay: 90, car: 'Any car', time: 'dusk', sky: 'overcast', kind: 'person', load: 80, fragile: 0.7, limit: 540,
     text: 'A hunter has a fever and a bad leg. Vera Pavlovna is packed and waiting by the motor pool. Be there within nine minutes if you can. The bog is short. The road is long. You decide.', cargo: 'Vera Pavlovna, doctor',
@@ -37,12 +37,12 @@ export class Runner {
   get active() { return !!this.job; }
   get target() { if (!this.job) return null; const id = this.step === 'load' ? this.job.from : this.job.to; return { id, x: STOPS[id][0], z: STOPS[id][1], name: P[id].name }; }
   start(id, way, there) {
-    const g = this.g, j = jobById[id]; this.cancel(true); this.job = j; this.way = way; this.step = 'load'; this.cond = 100; this.t = 0; this.wait = 0; this.warn = 0; g.sky.set(j.time, j.sky); g.S.time = j.time; g.S.sky = j.sky; g.weatherT = 600; if (j.kind === 'rescue') g.placeWreck(); if (there) g.goTo(j.kind === 'rescue' ? (way ? 'lookout' : 'sawmill') : j.from); this.guide(); g.ui.job(this); g.S.job = this.pack(); g.save();
+    const g = this.g, j = jobById[id]; this.cancel(true); this.job = j; this.way = way; this.step = 'load'; this.cond = 100; this.t = 0; this.wait = 0; this.warn = 0; g.sky.set(j.time, j.sky); g.S.time = j.time; g.S.sky = j.sky; g.weatherT = 600; if (j.kind === 'rescue') g.placeWreck(); if (there) g.goTo(j.kind === 'rescue' ? (way ? 'lookout' : 'sawmill') : j.from, j.to, j.ways[way].avoid); this.guide(); g.ui.job(this); g.S.job = this.pack(); g.save();
     g.say(j.kind === 'rescue' ? 'Order accepted. He is somewhere in the wet gully, look for orange paint.' : there ? `Order accepted. Stop on the mark and they will load you.` : `Order accepted. Collect it at: ${P[j.from].name}.`);
   }
   pack() { return this.job && { id: this.job.id, way: this.way, step: this.step, cond: this.cond, t: this.t }; }
   resume(o) { const j = jobById[o?.id]; if (!j) return; Object.assign(this, { job: j, way: o.way, step: o.step, cond: o.cond, t: o.t, wait: 0, warn: 0 }); if (j.kind === 'rescue') this.g.placeWreck(); if (this.step === 'go') this.g.setCargo(j); this.guide(); this.g.ui.job(this); }
-  guide() { const j = this.job, t = this.target, w = j.ways[this.way]; this.g.guide.set(this.g.veh, t.x, t.z, this.step === 'load' && j.kind !== 'rescue' ? [] : w.avoid, t.name); }
+  guide() { const j = this.job, t = this.target, w = j.ways[this.way]; this.g.guide.set(this.g.veh, t.x, t.z, this.step === 'load' && j.kind !== 'rescue' ? [] : w.avoid, t.name); this.plan = this.step === 'load' && j.kind !== 'rescue' ? route(...STOPS[j.from], ...STOPS[j.to], { avoid: w.avoid }) : null; } // the way after loading, shown on the map
   choose(way) { this.way = way; this.guide(); this.g.ui.job(this); }
   cancel(quiet) { if (!this.job) return; this.job = null; this.g.setCargo(null); this.g.guide.clear(); this.g.dropWreck(); this.g.S.job = null; this.g.ui.job(null); if (!quiet) this.g.say('Order cancelled. It stays on the board.'); }
   hurt(n, why) { const j = this.job; if (!j || this.step !== 'go' || j.kind === 'rescue') return; this.cond = Math.max(0, this.cond - n); if (this.warn <= 0 && n > 2) { this.warn = 9; this.g.say(why === 'water' ? 'Water is getting at the load!' : j.kind === 'person' ? 'Vera Pavlovna asks you to drive like a human being.' : 'Careful, I can hear the load from here!'); } if (this.cond <= 0 && j.kind !== 'person') { this.g.say('Nothing left worth delivering. Come back and take a new one.'); this.g.sound.bad(); const id = j.id; this.cancel(true); this.g.ui.failed(id); } }

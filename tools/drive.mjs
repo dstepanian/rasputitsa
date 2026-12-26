@@ -18,7 +18,7 @@ const tests = {
   rest() { const v = make(); v.reset(...onRoad(ROADS[0], 60)); run(v, 3, { drive: 0, steer: 0 }); },
   gravel() { const v = make(); v.reset(...onRoad(ROADS[0], 20)); run(v, 16, follow(ROADS[0], 1, 30), 1); console.log(' brake'); run(v, 5, { drive: -1, steer: 0 }, 0.5, (q) => q.v < 0.1); },
   climb() { const r = ROADS[5], v = make(); v.reset(...onRoad(r, 10)); run(v, 200, follow(r, 1, 7), 8, (q) => q.at > 0.97 || q.stuck > 5); },
-  bog() { const r = ROADS[14], v = make(); v.mode = process.argv[4] ?? v.mode; v.air = +(process.argv[5] ?? 1); if (process.argv[6]) v.lockF = v.lockR = v.lockC = true; v.reset(...onRoad(r, 130)); run(v, 100, follow(r, 1, 6), 3, (q) => q.at > 0.9 || q.stuck > 6); },
+  bog() { const r = ROADS[14], v = make(); v.mode = process.argv[4] ?? v.mode; v.air = +(process.argv[5] ?? 1); if (process.argv[6]) v.lockF = v.lockR = v.lockC = true; v.reset(...onRoad(r, +(process.env.FROM ?? 130))); run(v, 120, follow(r, 1, 5.6), 3, (q) => q.at > 0.9 || q.stuck > 6); },
   ford() { const r = ROADS[8], v = make(); v.reset(...onRoad(r, 60)); run(v, 40, follow(r, 1, 5), 1.5, (q) => q.at > 0.85 || q.stuck > 5); },
   bridge() { const v = make(); v.reset(...onRoad(ROADS[1], 40)); run(v, 12, follow(ROADS[1], 1, 7), 1, (q) => q.at > 0.96); run(v, 14, follow(ROADS[2], 1, 7), 1, (q) => q.at > 0.95); run(v, 10, follow(ROADS[3], 1, 7), 1, (q) => q.at > 0.9); },
   drop() { const v = make(); v.reset(...onRoad(ROADS[0], 60)); v.pos.y += 1.2; run(v, 2.5, { drive: 0, steer: 0 }, 0.15); },

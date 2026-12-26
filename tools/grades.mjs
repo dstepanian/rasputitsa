@@ -1,0 +1,3 @@
+import { Terrain } from '../src/world/terrain.js'; import { ROADS } from '../src/world/map.js';
+const t = new Terrain(); await t.build(async () => {});
+ROADS.forEach((r, i) => { let g = 0, gi = 0, cut = 0, up = 0; for (let k = 0; k < r.y.length - 16; k++) { const s = Math.abs(r.y[k + 16] - r.y[k]) / 8; if (s > g) { g = s; gi = k; } } for (let k = 1; k < r.y.length; k++) up += Math.max(0, r.y[k] - r.y[k - 1]); console.log(i, r.a, r.b, r.kind, 'len', r.len.toFixed(0), 'y', r.y[0].toFixed(0), r.y.at(-1).toFixed(0), 'max grade', (g * 100).toFixed(0) + '%', 'at', r.pts[gi].map((v) => v.toFixed(0)).join(), 'climb', up.toFixed(0)); });

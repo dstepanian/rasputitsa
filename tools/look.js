@@ -1,0 +1,4 @@
+// Development only: put the camera anywhere and take a look. Load from the console with import('/tools/look.js').
+const G = window.G; G.manual = true; document.getElementById('ui').style.display = 'none'; if (G.menus.open) { G.menus.close(); G.play(true); }
+export const shot = (x, y, z, tx, ty, tz, fov = 60, near = 0.2) => { const c = G.camera, r = G.renderer; G.forest.t = G.terrain; c.position.set(x, G.terrain.height(x, z) + y, z); c.fov = fov; c.near = near; c.updateProjectionMatrix(); c.lookAt(tx, G.terrain.height(tx, tz) + ty, tz); c.updateMatrixWorld(); G.focus.set(x, 0, z); G.U.uFocus.value.set(x, 0, z); G.sky.update(0.01, G.focus); G.props.update(0.01, G.focus, G.parts, G.sky.cur.dark, 1); G.terrain.sync(r, x, z, 60); G.ground.update(c, G.focus); G.forest.update(c, G.focus); G.post.render(G.scene, c, G.sky); return [G.renderer.info.render.triangles]; };
+window.shot = shot; window.sky = (t, s) => { G.sky.set(t, s, true); G.step(1, null, false); };

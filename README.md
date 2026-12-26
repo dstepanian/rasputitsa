@@ -4,6 +4,8 @@ A 3D off-road driving game for the browser. September 1978: it has rained for el
 
 The valley, vehicles, sounds and texts are made in code. There are no model, picture or sound files.
 
+**Play it: https://dstepanian.github.io/rasputitsa/** (best on a computer with a graphics card)
+
 ## Run it
 
 You need Node.js 20 or newer.
@@ -60,5 +62,7 @@ Gamepads work, and touch buttons appear when you touch the screen.
 - `src/game` input, cameras, sound, orders, saving
 - `src/ui` display, map, menus, touch buttons
 - `tools` driving tests: `node tools/drive.mjs`, and helpers used in the browser during development
+
+Every push to `main` puts the new version online by itself.
 
 Progress is saved in the browser. "Start again" in the title menu erases it.

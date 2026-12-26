@@ -435,7 +435,7 @@ export function buildCar(id, spec, era, sim) {
       const at = (v, t, o = 0.02) => scr(1, sg * v, t, 1, o);
       b.box(0.05, 0.05, 0.04, ...at(0.8, 0.02), 0x33362a, 'metal'); b.cyl(0.02, 0.02, 0.035, ...at(0.5, 0.97, 0.035), black, 'metal', 0, 0, 0.6, 12);
       b.bar(at(0.5, 0.95, 0.04), at(0.14, 0.5, 0.03), 0.005, black, 'rubber'); { const m = at(0.22, 0.62, 0.024), n = at(0.06, 0.3, 0.024); b.bar(m, n, 0.007, black, 'rubber'); }
-      const M = [k.fb + 0.03, 1.4, sg * 0.91]; b.tube([[k.fb - 0.01, 1.2, sg * upW(0.6)], [k.fb + 0.02, 1.26, sg * 0.9], M], 0.007, black, 'metal', 6); b.cyl(0.074, 0.068, 0.02, M[0], M[1] + 0.03, M[2], black, 'rubber', 0, sg * 0.25, Hx, 28); b.cyl(0.066, 0.066, 0.004, M[0] - 0.012, M[1] + 0.03, M[2] - sg * 0.003, 0xc6ccd0, 'chrome', 0, sg * 0.25, Hx, 28);
+      const M = [k.fb + 0.03, 1.4, sg * 0.91]; b.tube([[k.fb - 0.01, 1.2, sg * upW(0.6)], [k.fb + 0.02, 1.26, sg * 0.9], M], 0.007, black, 'metal', 6); b.cyl(0.074, 0.068, 0.02, M[0], M[1] + 0.03, M[2], black, 'rubber', 0, -sg * 0.25, Hx, 28); b.cyl(0.066, 0.066, 0.004, M[0] - 0.012, M[1] + 0.03, M[2] - sg * 0.003, 0xc6ccd0, 'chrome', 0, -sg * 0.25, Hx, 28);
       for (const x of [doorF, doorM]) for (const y of [0.72, 1.12]) { const z = sg * (sideZ(x, y) + 0.012); b.box(0.05, 0.075, 0.018, x + 0.005, y, z, s.paint, 'paint'); b.cyl(0.011, 0.011, 0.1, x + 0.012, y, z + sg * 0.01, 0x33362a, 'metal'); }
       for (const u of [k.wins[0][1] + 0.019]) b.tube([0.02, 0.4, 0.8, 0.9].map((t) => P(lerp(u, k.wins[0][3] + 0.022, t), t, sg, 0.002)), 0.005, 0x0c0c0c, 'rubber', 4); // gap between the door tops
     });
@@ -532,6 +532,12 @@ export function buildCar(id, spec, era, sim) {
   // Origin at the centre of mass so physics can drive the transform directly.
   const comY = sim ? sim.comY : s.phys.comY, holder = new THREE.Group(); root.position.y = -comY; holder.add(root);
   const under = sim ? undercarriage(id, s, sim, root, out) : null, winch = sim ? winchGear(id, s, root, out) : null, kit = sim ? extras(id, s, root, out, mats) : null, seen = { speed: 0, rpm: 0, fuel: 1, x: 3, steer: 0 }; let ay = 0;
+  if (sim && cabin.mirror?.aspect > 2 && (id === 'niva' || canvas)) { // outside mirrors: each shows its own side of the picture in the inside mirror
+    const inner = cabin.mirror.show, off = new THREE.MeshStandardMaterial({ color: 0x8d979c, roughness: 0.08, metalness: 1, envMapIntensity: 0.8 }), outer = [-1, 1].map((sg) => {
+      const g = canvas ? new THREE.CircleGeometry(0.063, 32) : new THREE.PlaneGeometry(0.146, 0.086), half = canvas ? 0.063 : 0.073, wide = (canvas ? 1 : 0.146 / 0.086) / cabin.mirror.aspect / 2, uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < p.count; i++) uv.setX(i, 0.5 - sg * (0.5 - wide) * 0.72 - (p.getX(i) / half) * wide);
+      const m = new THREE.Mesh(g, off), turn = canvas ? 0.25 : 0; m.userData.noShadow = true; m.rotation.y = -Hx - sg * turn; if (canvas) m.position.set(k.fb + 0.03 - 0.0175, 1.43, sg * 0.91 - sg * 0.0045); else m.position.set(k.fb - 0.1462, k.belt + 0.09, sg * (k.hwB + 0.14)); root.add(m); return m; });
+    cabin.mirror.show = (live) => { inner(live); for (const m of outer) m.material = live ?? off; };
+  }
   return {
     obj: holder, root, driver, passenger, pitch: cabin.pitch, mirror: cabin.mirror, eye: new THREE.Vector3(sx + 0.04, hy + 0.08 - comY, dz), hood: new THREE.Vector3(k.fb - 0.05, k.belt + 0.34 - comY, 0), lamps: kit?.lamps, winch, mud, kit, wheels,
     // `v` is the vehicle from sim/vehicle.js.

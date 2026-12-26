@@ -58,3 +58,14 @@ body.touch .dash { left: 50%; transform: translateX(-50%) scale(.72); transform-
 @media (max-width: 760px) { .orders { grid-template-columns: 1fr; gap: 14px; } .cars { grid-template-columns: 1fr; } .cars button { grid-template-columns: 130px 1fr; } .cars img { grid-row: 1 / 5; } .set { grid-template-columns: 1fr; gap: 6px; } .set small { grid-column: 1; margin: 0; } .keys2 { columns: 1; } .card { padding: 18px; } .radio { top: auto; bottom: 250px; max-width: 88vw; } .prompt { left: 50%; bottom: 210px; } .mapview .side { width: auto; right: 22px; top: auto; bottom: 14px; left: 14px; max-height: 44%; overflow: auto; } }
 @media (max-height: 560px) { .kit .row { font-size: 13px; } .dial { width: 130px; height: 130px; } .menu { margin: 12px 0; } .menu button { font-size: 21px; padding: 5px 0; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01s !important; } }
+body.touch .dash::before { display: none; }
+body.touch .radio { top: 64px; }
+.card, .title, .sheet { scrollbar-width: thin; scrollbar-color: rgba(74, 53, 36, .55) transparent; }
+@media (max-width: 760px) {
+  body.touch .pad button[data-b="camera"] { right: 20px; top: 172px !important; }
+  body.touch .pad button[data-b="recover"] { right: 82px !important; top: 172px !important; }
+  body.touch .pad button[data-b="camera"] { right: 20px !important; }
+  body.touch .dash { bottom: auto; top: 128px; left: 8px; transform: scale(.62); transform-origin: top left; }
+  body.touch .radio { top: auto; bottom: 300px; }
+  body.touch .slip { width: 210px; }
+}

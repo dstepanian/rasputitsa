@@ -43,6 +43,9 @@ export class Ground {
           float muddy=clamp(max(smoothstep(.2,.45,sf.g+n0*.18-.1),rt.y*smoothstep(.06,.2,sf.g)),0.,1.); layer(4.,.62,uv.yx+.1,muddy,1.1,col,nr,ao);
           layer(3.,1.35,uv+.6,sf.r*(1.-rt.y*.35)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao);
           float steep=max(sf.a,smoothstep(.30,.48,1.-N0.y+n0*.1-.05)); if(steep>.02){ vec2 ru=N0.y>.72?wp:abs(N0.x)>abs(N0.z)?vW.zy:vW.xy; ru*=.42; dUx=dFdx(ru); dUy=dFdy(ru); layer(5.,.62,ru,steep,1.3,col,nr,ao); }
+          if(far<32.){ // fallen leaves
+            float lv=smoothstep(.34,.72,hN(wp*.5+4.)*.62+canopy*.42)*(1.-muddy*.85)*(1.-sf.r*.72)*smoothstep(32.,15.,far); for(int k=0;k<2;k++){ vec2 lc=wp*(k==0?6.3:9.4)+float(k)*3.7,li=floor(lc); vec4 r=fract(sin(vec4(dot(li,vec2(12.98,78.23)),dot(li,vec2(39.34,11.13)),dot(li,vec2(73.15,52.24)),dot(li,vec2(27.16,91.73))))*43758.5);
+              if(r.x<lv*.8){ vec2 o=fract(lc)-.5-(r.yz-.5)*.46; float an=r.w*6.28; o=mat2(cos(an),-sin(an),sin(an),cos(an))*o; float m=smoothstep(1.,.78,length(o*vec2(1.,1.8))*3.9); col.rgb=mix(col.rgb,mix(vec3(.40,.25,.035),vec3(.19,.07,.02),r.y)*(.6+.7*r.z),m); } } }
           float macro=.72+.56*hN(wp*.035)*(.6+.8*hN(wp*.21+3.)); vec3 alb=col.rgb*macro*mix(1.12,.72,canopy*(1.-sf.r*.5));
           // Rain: porous ground goes dark, hollows shine.
           float damp=uWet*(.55+.45*smoothstep(.75,.2,col.a))*(1.-canopy*.25); alb*=mix(1.,.52,damp); gRough=mix(nr.z,mix(.62,.2,smoothstep(.45,.15,col.a)*muddy),damp*.75);

@@ -6,6 +6,7 @@ export const U = {
   uFogA: { value: new THREE.Color(0.4, 0.5, 0.6) }, uFogB: { value: new THREE.Color(1, 0.8, 0.5) }, // away from the sun, towards the sun
   uFogP: { value: new THREE.Vector4(0.012, 0.03, 20, 6) }, // density, fall-off with height, level of the mist, tightness of the glow
   uWind: { value: 0.6 },
+  uPeek: { value: 0 }, // distance to the car: leaves between it and the camera are not drawn
   tH: { value: null }, tN: { value: null }, tS: { value: null }, tD: { value: null }, tRip: { value: null }, tA: { value: null }, tNr: { value: null },
 };
 

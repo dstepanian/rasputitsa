@@ -5,9 +5,9 @@ import { lerp, clamp, smooth } from '../util.js';
 const C = (h) => new THREE.Color(h);
 // Four times of day. `mist` is the colour away from the sun, `glow` the colour towards it.
 const TIMES = {
-  dawn: { az: 1.15, el: 0.2, sun: 0xffc38a, sunI: 3.6, top: 0x5d7fa6, low: 0xe9c9a4, mist: 0xafb4b4, glow: 0xffdcaa, hemi: [0xccd0d4, 0x75654c], hemiI: 2.6, env: 0.85, fog: 0.0052, exp: 1.28 },
-  day: { az: 0.5, el: 0.92, sun: 0xfff1d8, sunI: 4.2, top: 0x3f78b8, low: 0xc4d8e4, mist: 0xb4c4cc, glow: 0xf2ead2, hemi: [0xccd9e6, 0x7a6a4a], hemiI: 2.6, env: 0.85, fog: 0.0030, exp: 1.08 },
-  dusk: { az: -2.2, el: 0.15, sun: 0xff9a5a, sunI: 3.0, top: 0x38476e, low: 0xe08a62, mist: 0x6a6f8c, glow: 0xffa368, hemi: [0xa8accc, 0x5a463c], hemiI: 2.5, env: 0.8, fog: 0.0046, exp: 1.25 },
+  dawn: { az: 1.15, el: 0.36, sun: 0xffc078, sunI: 8.5, top: 0x5d7fa6, low: 0xe9c9a4, mist: 0xafb4b4, glow: 0xffdcaa, hemi: [0xccd0d4, 0x75654c], hemiI: 1.6, env: 0.62, fog: 0.0052, exp: 1.24 },
+  day: { az: 0.5, el: 0.92, sun: 0xfff1d8, sunI: 6.4, top: 0x3f78b8, low: 0xc4d8e4, mist: 0xb4c4cc, glow: 0xf2ead2, hemi: [0xccd9e6, 0x7a6a4a], hemiI: 2.0, env: 0.72, fog: 0.0030, exp: 1.08 },
+  dusk: { az: -2.2, el: 0.26, sun: 0xff9450, sunI: 6.5, top: 0x38476e, low: 0xe08a62, mist: 0x6a6f8c, glow: 0xffa368, hemi: [0xa8accc, 0x5a463c], hemiI: 1.7, env: 0.6, fog: 0.0046, exp: 1.25 },
   night: { az: 2.4, el: 0.62, sun: 0x8fb0e0, sunI: 0.62, top: 0x0a1222, low: 0x1c2a40, mist: 0x162132, glow: 0x24364e, hemi: [0x5a7498, 0x2a2a2c], hemiI: 1.35, env: 0.4, fog: 0.0046, exp: 1.6 },
 };
 const SKIES = {
@@ -42,12 +42,12 @@ export class Sky {
   shadowSpan(r) { this.span = r; Object.assign(this.sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r }); this.sun.shadow.camera.updateProjectionMatrix(); }
   goal() {
     const t = TIMES[this.time], s = SKIES[this.sky], lum = this.time === 'night' ? 0.055 : this.time === 'day' ? 0.95 : this.time === 'dawn' ? 0.66 : 0.52, g = C(0x98a19f).multiplyScalar(lum * 1.25), mix = (h, k) => C(h).lerp(g, s.grey * k);
-    return { dir: new THREE.Vector3(Math.cos(t.el) * Math.cos(t.az), Math.sin(t.el), Math.cos(t.el) * Math.sin(t.az)), sun: mix(t.sun, 0.5), sunI: t.sunI * s.sun, top: mix(t.top, 0.9), low: mix(t.low, 0.95), mist: mix(t.mist, 0.8), glow: mix(t.glow, 0.92), h0: mix(t.hemi[0], 0.55), h1: C(t.hemi[1]), hemiI: t.hemiI * lerp(1, 1.05, s.grey), env: t.env * lerp(1, 1, s.grey), fog: t.fog * s.fog, exp: t.exp * lerp(1, 1.12, s.grey), cloud: s.cloud, vis: Math.max(0, s.sun - 0.1), rain: s.rain, wet: s.wet, wind: s.wind, dark: this.time === 'night' ? 1 : this.sky === 'rain' && this.time !== 'day' ? 0.75 : this.time === 'dusk' ? 0.6 : 0.2 };
+    return { dir: new THREE.Vector3(Math.cos(t.el) * Math.cos(t.az), Math.sin(t.el), Math.cos(t.el) * Math.sin(t.az)), sun: mix(t.sun, 0.5), sunI: t.sunI * s.sun, top: mix(t.top, 0.9), low: mix(t.low, 0.95), mist: mix(t.mist, 0.8), glow: mix(t.glow, 0.92), h0: mix(t.hemi[0], 0.55), h1: C(t.hemi[1]), hemiI: t.hemiI * lerp(1, this.time === 'night' ? 1.05 : 1.75, s.grey), env: t.env * lerp(1, this.time === 'night' ? 1 : 1.45, s.grey), fog: t.fog * s.fog, exp: t.exp * lerp(1, 1.3, s.grey), cloud: s.cloud, vis: Math.max(0, s.sun - 0.1), rain: s.rain, wet: s.wet, wind: s.wind, dark: this.time === 'night' ? 1 : this.sky === 'rain' && this.time !== 'day' ? 0.75 : this.time === 'dusk' ? 0.6 : 0.2 };
   }
   set(time, sky, now = false) { this.time = time; this.sky = sky; if (now) { this.cur = this.goal(); this.apply(true); } }
   get lampsWanted() { return this.cur.dark > 0.5; }
   apply(env) {
-    const c = this.cur, u = this.u; U.uSunDir.value.copy(c.dir).normalize(); U.uSunCol.value.copy(c.sun).multiplyScalar(c.sunI * 0.3); U.uFogA.value.copy(c.mist); U.uFogB.value.copy(c.glow); U.uFogP.value.set(c.fog, 0.028, 24, 7); U.uRain.value = c.rain; U.uWet.value = c.wet; U.uWind.value = c.wind;
+    const c = this.cur, u = this.u; U.uSunDir.value.copy(c.dir).normalize(); U.uSunCol.value.copy(c.sun).multiplyScalar(c.sunI * 0.2); U.uFogA.value.copy(c.mist); U.uFogB.value.copy(c.glow); U.uFogP.value.set(c.fog, 0.028, 24, 7); U.uRain.value = c.rain; U.uWet.value = c.wet; U.uWind.value = c.wind;
     u.uTop.value.copy(c.top); u.uLow.value.copy(c.low); u.uCloud.value = c.cloud; u.uCloudCol.value.copy(c.low).lerp(c.top, 0.35).multiplyScalar(0.95); u.uSunVis.value = c.vis;
     this.sun.color.copy(c.sun); this.sun.intensity = c.sunI; this.hemi.color.copy(c.h0); this.hemi.groundColor.copy(c.h1); this.hemi.intensity = c.hemiI; this.scene.environmentIntensity = c.env * 1.6; this.exposure = c.exp;
     if (env) { this.u.uTree.value = 1; const rt = this.pm.fromScene(this.envScene, 0, 0.1, 100); this.u.uTree.value = 0; this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.envAge = 0; }

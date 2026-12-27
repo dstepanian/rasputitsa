@@ -2,7 +2,7 @@
 
 A 3D off-road driving game for the browser. September 1978: it has rained for eleven days, the roads of the Kedrovka valley have dissolved, and the motor pool still has orders to deliver. You drive a UAZ-469, a Niva or a GAZ-66 through mud, over a ford and across a timber bridge.
 
-The valley, vehicles, sounds and texts are made in code. There are no model or sound files; the only pictures are the home-screen icons and three small photographs of the vehicles for phones, and `tools/art.mjs` takes those from the game itself.
+The valley, vehicles and texts are made in code, and so are the wind, rain, river, birds and radio. The cars' engines, starters, horn, winch, doors, gear lever and handbrake are real recordings ([who made them](src/sound/README.md)), packed into one file of 600 KB. There are no model files; the only pictures are the home-screen icons and three small photographs of the vehicles for phones, and `tools/art.mjs` takes those from the game itself.
 
 **Play it: https://dstepanian.github.io/rasputitsa/** (on a computer with a graphics card, or on a phone or tablet)
 

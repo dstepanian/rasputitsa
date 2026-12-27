@@ -5,3 +5,8 @@ dist
 android/out
 *.p12
 *.apk
+tools/sounds/rec
+tools/sounds/*.s16
+tools/sounds/*.np*
+tools/sounds/bank.json
+__pycache__

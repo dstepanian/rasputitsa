@@ -1,13 +1,14 @@
 {
   "name": "rasputitsa",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5200 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5201",
-    "phone": "node tools/wifi.mjs"
+    "phone": "node tools/wifi.mjs",
+    "apk": "node tools/apk.mjs"
   },
   "dependencies": {
     "@fontsource/pt-mono": "^5.0.0",

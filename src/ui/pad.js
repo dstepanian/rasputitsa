@@ -1,10 +1,12 @@
 import './phone.css';
 import { el } from './hud.js';
-import { APP, IOS } from '../game/device.js';
+import { APP, APK, IOS } from '../game/device.js';
 // Driving with the thumbs. The left one steers, the right one has the pedals and can slide from one to the other; everything else sits around them.
 const doc = document, root = doc.documentElement, HOLD = ['pull', 'slack', 'airDown', 'airUp', 'horn', 'hand'];
 export const canFill = !!(root.requestFullscreen ?? root.webkitRequestFullscreen);
 export const isFull = () => !!(doc.fullscreenElement ?? doc.webkitFullscreenElement);
+// Android can turn the picture by itself, also when the phone's own turning is locked. An iPhone cannot.
+const canTurn = canFill && !IOS && !APK && !!screen.orientation?.lock;
 export class Pad {
   constructor(ui, G) {
     this.G = G; this.t = G.input.touch; this.last = {}; this.by = new Map(); // which control each finger is on
@@ -57,12 +59,13 @@ export class Pad {
   }
 
   // Held upright the picture is narrow, so the game asks to turn the phone; whoever wants to can still play that way.
-  turnBox(ui) { this.box = el('<div class="turn2" hidden><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="10" y="14" width="34" height="62" rx="6"/><rect x="58" y="42" width="58" height="34" rx="6"/><path d="M52 20c14-8 30-2 34 12m0 0 7-8m-7 8-9-5"/></svg><h2>Turn your phone</h2><p>The valley is wide. Hold the phone sideways to see the road and have room for both thumbs.</p><button class="btn line">Play upright</button></div>'); this.box.querySelector('button').onclick = () => { this.G.S.set.upright = true; this.G.save?.(); this.shape(); }; ui.append(this.box); }
+  turnBox(ui) { this.box = el('<div class="turn2" hidden><svg viewBox="0 0 120 90" aria-hidden="true"><rect x="10" y="14" width="34" height="62" rx="6"/><rect x="58" y="42" width="58" height="34" rx="6"/><path d="M52 20c14-8 30-2 34 12m0 0 7-8m-7 8-9-5"/></svg><h2>Turn your phone</h2><p>The valley is wide. Hold the phone sideways to see the road and have room for both thumbs.</p>' + (canTurn ? '<button class="btn red" data-turn>Turn the picture for me</button>' : IOS ? '<p>If the picture does not follow, switch off the rotation lock in Control Centre.</p>' : '') + '<button class="btn line" data-tall>Play upright</button></div>'); this.box.querySelector('[data-tall]').onclick = () => { this.G.S.set.upright = true; this.G.save?.(); this.shape(); }; const t = this.box.querySelector('[data-turn]'); if (t) t.onclick = async () => { if (!APP) await this.fill(true); if (!(await this.side())) t.textContent = 'Turn the phone by hand'; }; ui.append(this.box); }
+  // Fixes the picture sideways, or lets it follow the phone when the player chose to play upright. Works in full screen and in the installed app.
+  async side() { try { await screen.orientation.lock(this.G.S.set.upright ? 'any' : 'landscape'); return true; } catch { return false; } }
   shape() { const v = this.G.quality.view, w = v.clientWidth, h = v.clientHeight, tall = h > w * 1.02, ask = tall && !this.G.S.set.upright && w < 700; root.classList.toggle('tall', tall); this.box.hidden = !ask; if (this.G.hold !== ask) { this.G.hold = ask; if (ask) this.letGo(); } }
   // The screen stays on while driving, where the browser can do that. It needs a safe (https) address.
   async awake() { const on = this.G.playing && !document.hidden; try { if (on && !this.lock_ && navigator.wakeLock) { this.lock_ = await navigator.wakeLock.request('screen'); this.lock_.addEventListener('release', () => (this.lock_ = null)); } else if (!on) { await this.lock_?.release(); this.lock_ = null; } } catch { this.lock_ = null; } }
-  async fill(on = !isFull()) { try { if (on) { await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); if (!this.G.S.set.upright) await screen.orientation?.lock?.('landscape'); } else await (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.()); } catch { /* the phone does not allow it */ } }
+  async fill(on = !isFull()) { try { if (on) { await (root.requestFullscreen?.({ navigationUI: 'hide' }) ?? root.webkitRequestFullscreen?.()); await this.side(); } else await (doc.exitFullscreen?.() ?? doc.webkitExitFullscreen?.()); } catch { /* the phone does not allow it */ } }
   // The first tap on "Start driving" may also fill the screen.
   begin() { if (canFill && !APP && !isFull() && this.G.S.set.fill !== false) this.fill(true); }
 }
-export const homeTip = IOS && !APP ? 'On an iPhone: tap Share, then Add to Home Screen. Opened from there, the game fills the whole screen.' : '';

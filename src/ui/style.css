@@ -69,3 +69,9 @@ body.touch .radio { top: 64px; }
   body.touch .radio { top: auto; bottom: 300px; }
   body.touch .slip { width: 210px; }
 }
+
+/* Installing, and opening on a phone */
+.get { position: absolute; right: clamp(24px, 6vw, 96px); bottom: clamp(24px, 6vh, 72px); display: flex; gap: 10px; } .get button { font-size: 18px; min-height: 46px; padding: 0 18px; border: 1.5px solid rgba(246, 238, 216, .55); background: rgba(18, 20, 13, .62); } .get button:hover { background: rgba(18, 20, 13, .85); border-color: var(--cream); } .title .foot { max-width: min(46em, calc(100% - 400px)); }
+a.btn { font: 700 18px/1 var(--n); text-decoration: none; } .steps { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: s; } .steps li { counter-increment: s; position: relative; padding: 9px 0 9px 30px; border-top: 1px solid rgba(46, 35, 25, .2); font-size: 17px; } .steps li::before { content: counter(s); position: absolute; left: 2px; top: 9px; font: 700 20px/1.2 var(--n); color: var(--red); }
+.scan { display: grid; grid-template-columns: 210px 1fr; gap: 22px; align-items: center; margin-top: 16px; } .scan .qr { width: 210px; background: #fff; } .scan .qr path { fill: #17130e; } .scan p { margin: 0 0 10px; } .scan .addr { font: 700 19px/1.25 var(--n); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .report:has(.scan) { width: min(620px, 100%); }
+@media (max-width: 760px) { .get { position: static; margin: 0 0 16px; } .title .foot { max-width: none; } .scan { grid-template-columns: 1fr; } }

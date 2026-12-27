@@ -6,6 +6,18 @@ The valley, vehicles, sounds and texts are made in code. There are no model or s
 
 **Play it: https://dstepanian.github.io/rasputitsa/** (on a computer with a graphics card, or on a phone or tablet)
 
+**Android app: [Rasputitsa.apk](https://github.com/dstepanian/rasputitsa/releases/latest/download/Rasputitsa.apk)** (Android 7 or newer)
+
+## Install it like an app
+
+The game gets its own icon, opens without the browser around it and works without internet.
+
+- **Computer, Chrome or Edge**: click **Install the game** on the title screen. **Play on your phone** next to it shows a code for the phone camera.
+- **Android**: tap **Install** on the title screen. Or download the APK above and open it; Android asks you to allow installing from the browser first.
+- **iPhone, iPad**: tap **Install** and follow the steps: Share, Add to Home Screen, Add. The app keeps its own progress, apart from the browser.
+
+New versions arrive by themselves, also in the APK, the next time the game opens with internet.
+
 ## Run it
 
 You need Node.js 20 or newer.
@@ -54,7 +66,6 @@ Phones and tablets get their own layout and a lighter picture of the same valley
 - Winch: tap once to mark a tree, tap again to hook it, then hold **Pull in**. **Other tree** picks another one.
 - Drag on the picture to look around, two fingers to come closer. Tap the small map for the big one.
 - Picture quality sets itself. Settings has 30 or 60 pictures a second and full screen.
-- On an iPhone, Share and then Add to Home Screen opens the game without the browser bars.
 
 To try your own copy on a phone, connect both to the same Wi-Fi and run:
 
@@ -83,8 +94,19 @@ To see the phone version on a computer, add `?phone=1` to the address.
 - `src/game` input, cameras, sound, orders, saving
 - `src/ui` display, map, menus, touch buttons; `pad.js` and `phone.css` are the phone layout
 - `src/game/pace.js`, `src/fx/post-phone.js`, `src/cars/lite.js` make the picture light enough for phones
+- `src/sw.js` keeps a copy of the game on the device for playing without internet; `vite.config.js` fills in its list of files
+- `src/game/install.js`, `src/ui/qr.js` installing, and the code for the phone camera
+- `android` the Android app: a full-screen window with the game and its files inside
 - `tools` driving tests: `node tools/drive.mjs`, `tools/phone.mjs` (plays the game with touch in an invisible Chrome), and helpers used in the browser during development
 
 Every push to `main` puts the new version online by itself.
+
+A change in `android` also builds the Android app on GitHub and tries it on a simulated phone. The app opens the newest game from the web, so a new APK is needed only when `android` itself changes. To sign and publish it:
+
+```powershell
+npm run apk
+```
+
+The signing key is in `.android` in your user folder (`rasputitsa.p12` and `rasputitsa.password.txt`), not in this project. Keep a copy of both: Android accepts an update only with the same signature.
 
 Progress is saved in the browser. "Start again" in the title menu erases it.

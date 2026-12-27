@@ -24,6 +24,7 @@ import { Lamps } from './fx/lights.js';
 import { Post } from './fx/post.js';
 import { PhonePost } from './fx/post-phone.js';
 import { PHONE } from './game/device.js';
+import { keep } from './game/install.js';
 import { PhoneQuality } from './game/pace.js';
 import { lighten } from './cars/lite.js';
 import { buildCar } from './cars/cars.js';
@@ -63,7 +64,7 @@ async function start() {
   await step(0.84, 'Printing the map'); const sheet = paintMap(terrain); await step(0.9, 'Warming up the engine'); const post = PHONE ? new PhonePost(renderer) : new Post(renderer), effects = new Effects(parts, water, terrain), lamps = new Lamps(scene), rig = new Rig(camera, terrain, world), sound = new Sound(), mirror = new Mirror(), winch = new Winch(scene, world), guide = new Guide(); winch.anchors = props.anchors;
 
   const G = { renderer, scene, camera, terrain, sky, forest, ground, water, plants, rain, parts, world, props, post, effects, lamps, rig, sound, mirror, winch, guide, sheet, S, U, THREE, focus: new THREE.Vector3(), fwd: new THREE.Vector3(1, 0, 0), playing: false, aim: null, aimT: 0, flipped: 0, weatherT: 240, frames: 0, time: 0, STOPS };
-  if (import.meta.env.DEV) window.G = G; if (PHONE) window.G0 = { get playing() { return G.playing; }, save: () => G.save() };
+  if (import.meta.env.DEV) window.G = G; if (PHONE) window.G0 = { get playing() { return G.playing; }, save: () => G.save(), back: () => { const m = G.menus, k = m?.open; if (!m || k === 'title' || (!k && !G.playing)) return false; if (k === 'ask' || k === 'report') m.node.querySelector('[data-n],[data-x]')?.click(); else act('pause'); return true; } }; // back: the Back button of the Android app; false lets it close
   G.act = (a) => act(a); G.input = new Input(view, (a) => act(a)); G.quality = new (PHONE ? PhoneQuality : Quality)({ post, plants, forest, sky, ground, effects, lamps, camera, rain }, S.set); G.runner = new Runner(G); const hud = (G.hud = new Hud(ui, G)), menus = (G.menus = new Menus(ui, G)); if (PHONE) G.pad = new Pad(ui, G); else new Touch(ui, G); ui.append(curtain, boot); addEventListener('resize', () => { G.quality.resize(); menus.mapDraw?.(); });
   G.ui = { job: (r) => hud.job(r), progress: (k, t) => hud.progress(k, t), report: (r) => setTimeout(() => menus.report(r), 1500), failed: (id) => menus.failed(id) }; G.say = (t, w) => hud.say(t, w); G.portrait = (id) => (PHONE ? `./phone/${id}.jpg` : portrait(G, id, ERA)); /* phones show ready photographs, taken by tools/art.mjs */
 
@@ -150,7 +151,7 @@ async function start() {
   function marker() { const t = G.playing && G.runner.job && G.runner.job.kind !== 'rescue' ? G.runner.target : null; ring.visible = flag.visible = !!t; if (!t) return; if (ringAt !== t.id) { ringAt = t.id; const p = ringG.attributes.position; for (let i = 0; i < ringN; i++) { const a = (i / ringN) * 6.2832; [5.3, 5.52].forEach((r, k) => { const x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r; p.setXYZ(i * 2 + k, x, terrain.height(x, z) + 0.06, z); }); } p.needsUpdate = true; flag.position.set(t.x + 5.4, terrain.height(t.x + 5.4, t.z), t.z); } ring.material.color.setScalar(1).setHex(0xff4a24).multiplyScalar(sky.cur.dark > 0.9 ? 0.5 : 1.1 + 0.3 * Math.sin(G.time * 3)); const c = flag.userData.cloth, p = c.geometry.attributes.position, b = c.userData.base; for (let i = 0; i < p.count; i++) { const x = b[i * 3]; p.setZ(i, Math.sin(x * 5 - G.time * 5) * 0.09 * x * (0.4 + U.uWind.value)); } p.needsUpdate = true; }
 
   await step(0.97, 'Warming up the engine'); if (PHONE) { G.tick(0.016, false); await prepare(); } G.tick(0.016); await step(1); for (let i = 0; i < 3; i++) G.tick(0.016);
-  menus.title(); if (PHONE) prepareLamps(); boot.classList.add('off'); setTimeout(() => boot.remove(), 900);
+  menus.title(); if (PHONE) prepareLamps(); boot.classList.add('off'); setTimeout(() => boot.remove(), 900); keep();
   // Development only: run the game by hand, n frames of 1/60 s, drawing the last one.
   if (import.meta.env.DEV) G.step = (n = 60, inp = null, draw = true) => { G.manual = true; for (let i = 0; i < n; i++) G.tick(1 / 60, draw && i === n - 1, inp && { drive: 0, steer: 0, hand: false, analog: false, pull: false, slack: false, air: 0, horn: false, ...inp }); };
   let last = performance.now(); const loop = (now) => { const real = (now - last) / 1000; last = now; G.quality.tick(real, menus.open === 'map'); if (!G.manual) G.tick(clamp(real, 0.001, 0.1)); requestAnimationFrame(loop); }; if (PHONE) { const beat = (now) => { requestAnimationFrame(beat); const idle = !!menus.pauses || !!G.hold; if (!G.quality.due(now, idle)) return; const real = (now - last) / 1000; last = now; G.quality.tick(real, idle || !G.playing); if (!G.manual) G.tick(clamp(real, 0.001, 0.1)); }; requestAnimationFrame(beat); } else requestAnimationFrame(loop);

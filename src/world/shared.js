@@ -65,7 +65,8 @@ vec4 landN(vec2 w){ return texture2D(tN,(w+512.25)/1024.); }
 vec4 landS(vec2 w){ return texture2D(tS,(w+512.5)/1024.); }
 float rutK(vec2 w){ vec2 d=abs(w-uFocus.xz); return 1.-smoothstep(44.,54.,max(d.x,d.y)); }
 vec2 rut(vec2 w){ return texture2D(tD,w/128.).rg; }
-float fillLevel(float mud){ return -mix(.5,mix(.16,.035,uWet),smoothstep(.10,.30,mud)); } // rain water stands in ruts deeper than this
+float wetAt(float mud){ return max(uWet,.85*smoothstep(.42,.66,mud)); } // a bog stays wet in any weather
+float fillLevel(float mud){ return -mix(.5,mix(.16,.035,wetAt(mud)),smoothstep(.10,.30,mud)); } // rain water stands in ruts deeper than this
 `;
 // Rings spreading from drops on standing water.
 export const RINGS = /* glsl */`

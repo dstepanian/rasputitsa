@@ -15,15 +15,16 @@ const LAYERS = /* glsl */`
   vec4 surface(vec2 wp,vec3 W,vec3 N0,float canopy,vec2 rt,float far,vec2 gx,vec2 gy,bool given,out vec3 nr,out float ao,out float muddy){
     vec2 dx=given?gx:dFdx(wp)*.42,dy=given?gy:dFdy(wp)*.42; float l1=length(dx),l2=length(dy); gL=log2(max(1e-5,512.*mix(min(l1,l2),max(l1,l2),.4))); vec2 uv=wp*.42; gFine=far<15.; float n0=hN(wp*.9),n1=hN(wp*.13+9.),n2=hN(wp*3.1); vec4 sf=landS(wp+(vec2(n2,n0)-.5)*.9);
     vec4 col=textureLod(tA,vec3(uv,0.),gL); col.rgb*=col.rgb; nr=vec3(0.,0.,.8); ao=.86; if(gFine){ vec4 nb=textureLod(tNr,vec3(uv,0.),gL); nr=vec3((nb.xy*2.-1.)*.9,nb.z); ao=nb.a; }
-    float moss=smoothstep(.42,.75,n1*.75+n0*.35+(1.-canopy)*.42-sf.b*.6-sf.r); layer(1.,.83,uv.yx,moss,.8,col,nr,ao);
-    layer(2.,.71,uv+.3,sf.b*(1.-smoothstep(.45,.7,sf.g)*.7),.9,col,nr,ao);
+    float L=landN(wp).a*6.,lane=1.-smoothstep(2.,3.2,L+(n0-.5)*.9),track=smoothstep(.40,.14,abs(L-.78)+(n2-.5)*.14)*lane,mid=smoothstep(.46,.20,L+(n0-.5)*.34)*sf.b*(1.-smoothstep(.35,.7,sf.r))*(1.-.75*smoothstep(.2,.45,sf.a))*smoothstep(.30,.48,n1-canopy*.12);
+    float moss=max(smoothstep(.42,.75,n1*.75+n0*.35+(1.-canopy)*.42-sf.b*.6-sf.r),mid*.8); layer(1.,.83,uv.yx,moss,.8,col,nr,ao);
+    layer(2.,.71,uv+.3,max(sf.b*(1.-smoothstep(.45,.7,sf.g)*.7)*(1.-mid*.9),track*sf.r*.62),.9,col,nr,ao);
     muddy=clamp(max(smoothstep(.2,.45,sf.g+n0*.18-.1),rt.y*smoothstep(.06,.2,sf.g)),0.,1.); layer(4.,.62,uv.yx+.1,muddy,1.1,col,nr,ao);
-    layer(3.,1.35,uv+.6,sf.r*(1.-rt.y*.35)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao);
+    layer(3.,1.35,uv+.6,sf.r*(1.-rt.y*.35)*(1.-track*.58)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao); nr.xy*=1.-track*.45; ao=mix(ao,1.,track*.4);
     float steep=max(sf.a,smoothstep(.30,.48,1.-N0.y+n0*.1-.05)); if(steep>.05){ vec2 ru=N0.y>.72?wp:abs(N0.x)>abs(N0.z)?W.zy:W.xy; ru*=.42; layer(5.,.62,ru,steep,1.3,col,nr,ao); }
     if(far<18.){ float f=smoothstep(15.,9.,far); nr=mix(vec3(0.,0.,.8),nr,f); ao=mix(.86,ao,f); // fallen leaves
       float lv=smoothstep(.34,.72,hN(wp*.5+4.)*.62+canopy*.42)*(1.-muddy*.85)*(1.-sf.r*.72)*smoothstep(18.,9.,far)*1.4; vec2 lc=wp*6.9,li=floor(lc); vec4 r=fract(sin(vec4(dot(li,vec2(12.98,78.23)),dot(li,vec2(39.34,11.13)),dot(li,vec2(73.15,52.24)),dot(li,vec2(27.16,91.73))))*43758.5);
       if(r.x<lv*.8){ vec2 o=fract(lc)-.5-(r.yz-.5)*.46; float an=r.w*6.28; o=mat2(cos(an),-sin(an),sin(an),cos(an))*o; float m=smoothstep(1.,.78,length(o*vec2(1.,1.8))*3.9); col.rgb=mix(col.rgb,mix(vec3(.40,.25,.035),vec3(.19,.07,.02),r.y)*(.6+.7*r.z),m); } }
-    float macro=.72+.56*hN(wp*.035)*(.6+.8*hN(wp*.21+3.)); col.rgb*=macro*mix(1.12,.72,canopy*(1.-sf.r*.5)); return vec4(col.rgb,smoothstep(.75,.2,col.a)); }`;
+    float macro=.72+.56*hN(wp*.035)*(.6+.8*hN(wp*.21+3.)); col.rgb*=macro*mix(1.12,.72,canopy*(1.-sf.r*.5)); float dry=1.-smoothstep(.12,.55,wetAt(sf.g)),road=max(sf.b,sf.r)*lane; col.rgb*=1.-track*.16*(1.-dry); col.rgb=mix(col.rgb,col.rgb*1.7+vec3(.035,.026,.016),muddy*dry*(1.-smoothstep(.45,.75,sf.g))); col.rgb=mix(col.rgb,mix(vec3(.265,.200,.138),vec3(.285,.245,.198),smoothstep(.3,.7,sf.r))*(.72+.5*n1),dry*road*(.22+.42*track)*(1.-mid*.8)); return vec4(col.rgb,smoothstep(.75,.2,col.a)); }`;
 // The land is drawn as square patches that get finer towards the car, down to 12.5 cm between points, so ruts are real shape.
 export class Ground {
   constructor(scene, terrain) {
@@ -47,7 +48,7 @@ export class Ground {
           vec4 gn=landN(gp); vec3 objectNormal=vec3(gn.r*2.-1.,0.,gn.g*2.-1.); objectNormal.y=sqrt(max(0.,1.-dot(objectNormal.xz,objectNormal.xz)));`)
         .replace('#include <begin_vertex>', 'vec3 transformed=vec3(gp.x,gy,gp.y); vW=transformed;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${LAND}\n${RINGS}
-        precision highp sampler2DArray; uniform sampler2DArray tA,tNr; uniform float uTime,uRain; varying vec3 vW; varying float vFill; vec3 gWN; float gRough,gAO;
+        precision highp sampler2DArray; uniform sampler2DArray tA,tNr; uniform float uTime,uRain; varying vec3 vW; varying float vFill; vec3 gWN; float gRough,gAO; float gSky=1.;
         vec2 dUx,dUy;
         void layer(float L,float k,vec2 uv,float w,float bump,inout vec4 col,inout vec3 nr,inout float ao){ // laid over what is already there, high spots first
           if(w<.015)return; vec4 c=textureGrad(tA,vec3(uv*k,L),dUx*k,dUy*k); c.rgb*=c.rgb; vec4 n=textureGrad(tNr,vec3(uv*k,L),dUx*k,dUy*k);
@@ -59,24 +60,25 @@ export class Ground {
           float canopy=nm.b,rk=rutK(wp); vec2 rt=vec2(0.),dg=vec2(0.); float fl=fillLevel(landS(wp).g);
           if(rk>0.){ const float e=.11; rt=rut(wp); dg=vec2(max(rut(wp+vec2(e,0.)).x,fl)-max(rut(wp-vec2(e,0.)).x,fl),max(rut(wp+vec2(0.,e)).x,fl)-max(rut(wp-vec2(0.,e)).x,fl))/(2.*e)*rk; rt*=rk; }
           vec4 col=textureGrad(tA,vec3(uv,0.),dUx,dUy); col.rgb*=col.rgb; vec4 nb=textureGrad(tNr,vec3(uv,0.),dUx,dUy); vec3 nr=vec3((nb.xy*2.-1.)*.9,nb.z); float ao=nb.a;
-          float moss=smoothstep(.42,.75,n1*.75+n0*.35+(1.-canopy)*.42-sf.b*.6-sf.r); layer(1.,.83,uv.yx,moss,.8,col,nr,ao);
-          layer(2.,.71,uv+.3,sf.b*(1.-smoothstep(.45,.7,sf.g)*.7),.9,col,nr,ao);
+          float L=nm.a*6.,lane=1.-smoothstep(2.,3.2,L+(n0-.5)*.9),track=smoothstep(.40,.14,abs(L-.78)+(n2-.5)*.14)*lane,earth=sf.b*(1.-smoothstep(.35,.7,sf.r))*(1.-.75*smoothstep(.2,.45,sf.a)),mid=smoothstep(.46,.20,L+(n0-.5)*.34)*earth*smoothstep(.30,.48,n1+canopy*-.12); // wheel tracks, and the strip between them that nobody drives on
+          float moss=max(smoothstep(.42,.75,n1*.75+n0*.35+(1.-canopy)*.42-sf.b*.6-sf.r),mid*.8); layer(1.,.83,uv.yx,moss,.8,col,nr,ao);
+          layer(2.,.71,uv+.3,max(sf.b*(1.-smoothstep(.45,.7,sf.g)*.7)*(1.-mid*.9),track*sf.r*.62),.9,col,nr,ao);
           float muddy=clamp(max(smoothstep(.2,.45,sf.g+n0*.18-.1),rt.y*smoothstep(.06,.2,sf.g)),0.,1.); layer(4.,.62,uv.yx+.1,muddy,1.1,col,nr,ao);
-          layer(3.,1.35,uv+.6,sf.r*(1.-rt.y*.35)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao);
+          layer(3.,1.35,uv+.6,sf.r*(1.-rt.y*.35)*(1.-track*.58)*smoothstep(-.1,.5,sf.r+n0*.5-.2),1.,col,nr,ao); nr.xy*=1.-track*.45; ao=mix(ao,1.,track*.4);
           float steep=max(sf.a,smoothstep(.30,.48,1.-N0.y+n0*.1-.05)); if(steep>.02){ vec2 ru=N0.y>.72?wp:abs(N0.x)>abs(N0.z)?vW.zy:vW.xy; ru*=.42; dUx=dFdx(ru); dUy=dFdy(ru); layer(5.,.62,ru,steep,1.3,col,nr,ao); }
           if(far<32.){ // fallen leaves
             float lv=smoothstep(.34,.72,hN(wp*.5+4.)*.62+canopy*.42)*(1.-muddy*.85)*(1.-sf.r*.72)*smoothstep(32.,15.,far); for(int k=0;k<2;k++){ vec2 lc=wp*(k==0?6.3:9.4)+float(k)*3.7,li=floor(lc); vec4 r=fract(sin(vec4(dot(li,vec2(12.98,78.23)),dot(li,vec2(39.34,11.13)),dot(li,vec2(73.15,52.24)),dot(li,vec2(27.16,91.73))))*43758.5);
               if(r.x<lv*.8){ vec2 o=fract(lc)-.5-(r.yz-.5)*.46; float an=r.w*6.28; o=mat2(cos(an),-sin(an),sin(an),cos(an))*o; float m=smoothstep(1.,.78,length(o*vec2(1.,1.8))*3.9); col.rgb=mix(col.rgb,mix(vec3(.40,.25,.035),vec3(.19,.07,.02),r.y)*(.6+.7*r.z),m); } } }
-          float macro=.72+.56*hN(wp*.035)*(.6+.8*hN(wp*.21+3.)); vec3 alb=col.rgb*macro*mix(1.12,.72,canopy*(1.-sf.r*.5));
+          float macro=.72+.56*hN(wp*.035)*(.6+.8*hN(wp*.21+3.)); vec3 alb=col.rgb*macro*mix(1.12,.72,canopy*(1.-sf.r*.5)); float dry=1.-smoothstep(.12,.55,wetAt(sf.g)),road=max(sf.b,sf.r)*lane; alb*=1.-track*.16*(1.-dry); alb=mix(alb,alb*1.7+vec3(.035,.026,.016),muddy*dry*(1.-smoothstep(.45,.75,sf.g))); alb=mix(alb,mix(vec3(.265,.200,.138),vec3(.285,.245,.198),smoothstep(.3,.7,sf.r))*(.72+.5*n1),dry*road*(.22+.42*track)*(1.-mid*.8)); // dry: pale dust, deepest where the wheels grind it
           // Rain: porous ground goes dark, hollows shine.
-          float damp=uWet*(.55+.45*smoothstep(.75,.2,col.a))*(1.-canopy*.25); alb*=mix(1.,.52,damp); gRough=mix(nr.z,mix(.62,.2,smoothstep(.45,.15,col.a)*muddy),damp*.75);
+          float damp=wetAt(sf.g)*(.55+.45*smoothstep(.75,.2,col.a))*(1.-canopy*.25); alb*=mix(1.,.52,damp); gRough=mix(nr.z,mix(.62,.2,smoothstep(.45,.15,col.a)*muddy),damp*.75);
           vec3 wn=normalize(vec3(N0.x+nr.x*.75-dg.x,N0.y,N0.z+nr.y*.75-dg.y));
           // Water standing in ruts and holes.
-          float dep=rk>0.?max(0.,fl-rut(wp).x)*rk:0.; if(dep>0.){ float wk=smoothstep(.002,.022,dep); vec3 mudw=mix(vec3(.085,.062,.042),vec3(.045,.036,.027),smoothstep(0.,.16,dep)); alb=mix(alb,mix(alb*.6,mudw,smoothstep(0.,.07,dep)),wk); gRough=mix(gRough,.045,wk); vec2 rg=uRain>.02&&far<28.?rings(wp,uTime)*uRain*.35*(1.-far/28.):vec2(0.); wn=normalize(mix(wn,vec3(N0.x+rg.x+(n2-.5)*.012,N0.y,N0.z+rg.y),wk)); ao=mix(ao,1.,wk); }
+          float dep=rk>0.?max(0.,fl-rut(wp).x)*rk:0.; gSky=mix(1.,.22,muddy)*mix(1.,.5,road*(1.-muddy)); if(dep>0.){ float wk=smoothstep(.002,.022,dep); gSky=mix(gSky,1.,wk); vec3 mudw=mix(vec3(.085,.062,.042),vec3(.045,.036,.027),smoothstep(0.,.16,dep)); alb=mix(alb,mix(alb*.6,mudw,smoothstep(0.,.07,dep)),wk); gRough=mix(gRough,.045,wk); vec2 rg=uRain>.02&&far<28.?rings(wp,uTime)*uRain*.35*(1.-far/28.):vec2(0.); wn=normalize(mix(wn,vec3(N0.x+rg.x+(n2-.5)*.012,N0.y,N0.z+rg.y),wk)); ao=mix(ao,1.,wk); }
           gWN=wn; gAO=ao; diffuseColor.rgb=alb*mix(1.,ao,.55);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=gRough;')
         .replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(gWN,0.)).xyz);')
-        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*mix(1.,.45,landN(vW.xz).b);');
+        .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.indirectSpecular*=gAO*gSky*mix(1.,.45,landN(vW.xz).b); // rough mud holds little of the sky, standing water all of it');
     };
     return m;
   }
@@ -101,7 +103,7 @@ export class Ground {
           float k=smoothstep(26.,38.,far);
           if(k<1.) ground=surface(wp,vW,N0,canopy,rt,far,vec2(0.),vec2(0.),false,nr,gAO,muddy);
           if(k>0.){ vec4 f=texture2D(tFar,(wp+512.)/1024.); f.rgb*=f.rgb; f.rgb*=.86+.28*hN(wp*.9); f.rgb=mix(f.rgb,vec3(.062,.043,.028),min(.8,rt.y)); ground=mix(ground,f,k); }
-          vec3 alb=ground.rgb; float damp=uWet*(.55+.45*ground.a)*(1.-canopy*.25); alb*=mix(1.,.52,damp); gShine=damp*mix(.14,.62,ground.a*muddy)*(1.-k);
+          vec3 alb=ground.rgb; float damp=wetAt(landS(wp).g)*(.55+.45*ground.a)*(1.-canopy*.25); alb*=mix(1.,.52,damp); gShine=damp*mix(.14,.62,ground.a*muddy)*(1.-k);
           vec3 wn=normalize(vec3(N0.x+nr.x*.75-dg.x,N0.y,N0.z+nr.y*.75-dg.y));
           float dep=vFl*rk-rt.x; if(dep>0.&&vFl>-1.){ gPool=smoothstep(.002,.022,dep); vec3 mudw=mix(vec3(.085,.062,.042),vec3(.045,.036,.027),smoothstep(0.,.16,dep)); alb=mix(alb,mix(alb*.6,mudw,smoothstep(0.,.07,dep)),gPool);
             vec2 w=vec2(hN(wp*3.1),hN(wp*3.1+31.))-.5; if(uRain>.02&&far<22.) w=(vec2(hN(wp*7.+uTime*3.1),hN(wp.yx*7.-uTime*2.7))-.5)*mix(1.,6.*uRain,1.-far/22.); wn=normalize(mix(wn,vec3(N0.x+w.x*.05,N0.y,N0.z+w.y*.05),gPool)); gAO=mix(gAO,1.,gPool); }

@@ -34,7 +34,7 @@ export class Plants {
           .replace('#include <beginnormal_vertex>', `
           vec2 ctr=mix(cameraPosition.xz,uFocus.xz,.35); float G=${p.grid}.,Cc=${p.cell.toFixed(3)}; vec2 c0=floor(ctr/Cc),cell=c0+mod(aC-c0,G)-floor(G*.5); // the same patch of ground always grows the same plant
           vec2 rnd=vec2(h1(cell+${pi * 17}.3),h1(cell.yx+${pi * 9}.7)); float r3=h1(cell+71.7+${pi}.),r4=h1(cell.yx+31.1+${pi}.); vec2 at=(cell+rnd)*Cc; float dist=distance(at,cameraPosition.xz); float ok=0.;
-          vec4 sf=landS(at),nm=landN(at); float can=nm.b,n=vn2(at*.21+${pi * 5}.),n2=vn2(at*.45+${pi * 3}.+20.); float road=max(sf.r,sf.b); vec2 nx=nm.rg*2.-1.;
+          vec4 sf=landS(at),nm=landN(at); float can=nm.b,n=vn2(at*.21+${pi * 5}.),n2=vn2(at*.45+${pi * 3}.+20.); float road=max(sf.r,sf.b*(1.-${p.id==='grass'||p.id==='dry'?'.95':'0.'}*smoothstep(.5,.22,nm.a*6.)*smoothstep(.55,.2,sf.r)*smoothstep(.42,.2,sf.a))); vec2 nx=nm.rg*2.-1.;
           float want=(${p.rule})*(1.-smoothstep(.22,.5,road))*(1.-smoothstep(.35,.6,sf.a))*step(dot(nx,nx),.32)*uDens;
           float edge=1.-smoothstep(uReach*.72,uReach*.98,distance(at,ctr)); vec2 rr=rut(at)*rutK(at); float crush=max(smoothstep(.02,.12,-rr.x),rr.y*.8);
           float sc=mix(${p.scale[0].toFixed(2)},${p.scale[1].toFixed(2)},r3)*smoothstep(0.,.18,want-r4)*edge*(1.-crush*.85); vec3 objectNormal=normalize(vec3(nx.x,1.2,nx.y)+vec3(position.x,0.,position.z)*.7);`)
@@ -54,10 +54,10 @@ export class Plants {
   update(camera, focus) {
     const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10], fl = Math.hypot(fx, fz) || 1, dx = fx / fl, dz = fz / fl, cx = camera.position.x, cz = camera.position.z, mx = cx + (focus.x - cx) * 0.35, mz = cz + (focus.z - cz) * 0.35, half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.max(1, camera.aspect)) + 0.12, cut = fl < 0.5 ? -1 : Math.cos(Math.min(3.1, half)), sf = this.land.surf, can = this.land.canopy;
     for (const it of this.items) {
-      const c = it.cell, h = Math.floor(it.grid * 0.5), r = it.reach.value * 0.98, R = Math.min(h - 1, Math.ceil(r / c)), i0 = Math.floor(mx / c), j0 = Math.floor(mz / c), a = it.cells.array, fern = it.id === 'fern', dry = it.id === 'dry', berry = it.id === 'berry', open = it.id === 'fireweed'; let k = 0;
+      const c = it.cell, h = Math.floor(it.grid * 0.5), r = it.reach.value * 0.98, R = Math.min(h - 1, Math.ceil(r / c)), i0 = Math.floor(mx / c), j0 = Math.floor(mz / c), a = it.cells.array, fern = it.id === 'fern', dry = it.id === 'dry', berry = it.id === 'berry', open = it.id === 'fireweed', strip = dry || it.id === 'grass'; let k = 0;
       for (let j = j0 - R; j <= j0 + R; j++) for (let i = i0 - R; i <= i0 + R; i++) {
         const x = (i + 0.5) * c, z = (j + 0.5) * c, px = x - mx, pz = z - mz; if (px * px + pz * pz > r * r) continue; const vx = x - cx, vz = z - cz, d = Math.sqrt(vx * vx + vz * vz); if (d > 2.5 && vx * dx + vz * dz < cut * d - 1.2) continue;
-        const u = Math.round(x + HALF), v = Math.round(z + HALF); if (u < 0 || v < 0 || u >= SIZE || v >= SIZE) continue; const o = (v * SIZE + u) * 4; if (sf[o] > 175 || sf[o + 2] > 175 || sf[o + 3] > 190) continue; const s = can[v * SIZE + u]; if ((fern && s < 40) || (berry && s < 20) || (dry && s > 175 && sf[o + 1] < 90) || (open && s > 150)) continue;
+        const u = Math.round(x + HALF), v = Math.round(z + HALF); if (u < 0 || v < 0 || u >= SIZE || v >= SIZE) continue; const o = (v * SIZE + u) * 4; if (sf[o] > 175 || sf[o + 3] > 190 || (sf[o + 2] > 175 && !(strip && this.land.nrm[(v * 2 * SIZE * 2 + u * 2) * 4 + 3] < 26))) continue; const s = can[v * SIZE + u]; if ((fern && s < 40) || (berry && s < 20) || (dry && s > 175 && sf[o + 1] < 90) || (open && s > 150)) continue;
         a[k++] = i + h; a[k++] = j + h;
       }
       const n = k / 2; it.mesh.geometry.instanceCount = n; it.mesh.visible = n > 0; it.cells.clearUpdateRanges(); it.cells.addUpdateRange(0, k); it.cells.needsUpdate = true;

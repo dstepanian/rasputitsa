@@ -6,7 +6,7 @@ import { PHONE } from '../game/device.js';
 import { clamp } from '../util.js';
 
 // Dust behind the wheels on a dry road. Soft clouds that roll, spread, drift with the wind and tear into wisps; sunlight and the shadows of trees fall on them.
-const MAX = PHONE ? 110 : 460, R = () => Math.random(), S = () => Math.random() - 0.5;
+const MAX = PHONE ? 130 : 460, R = () => Math.random(), S = () => Math.random() - 0.5;
 
 // Four different clouds in one picture: which way each point faces (red, green), fine grain (blue) and thickness (alpha).
 function clouds(renderer, size) {
@@ -31,10 +31,10 @@ export class Dust {
         .replace('#include <map_fragment>', `gCl=texture2D(tCl,(clamp(vQ.xy*.5+.5,.01,.99)+vA)*.5); float th=vQ.z*.5; float al=smoothstep(th,th+.85-vQ.z*.2,gCl.a)*vC.a*smoothstep(-.02,.4,vG); if(al<.004)discard; diffuseColor=vec4(vC.rgb*(.86+.28*gCl.b),al);`)
         .replace('#include <normal_fragment_begin>', `vec2 n2=gCl.xy*2.-1.; n2=vec2(vR.x*n2.x+vR.y*n2.y,-vR.y*n2.x+vR.x*n2.y); vec3 normal=normalize(vec3(n2*.8,.6)+(viewMatrix*vec4(0.,.75,0.,0.)).xyz); vec3 nonPerturbedNormal=normal;`)
         .replace('#include <lights_fragment_end>', `${PHONE ? AMBIENT : '#include <lights_fragment_end>'}\n{ vec3 vd=(vec4(normalize(-vViewPosition),0.)*viewMatrix).xyz; float lit=max(max(reflectedLight.directDiffuse.r,reflectedLight.directDiffuse.g)/max(diffuseColor.r,.01),0.); reflectedLight.directDiffuse+=diffuseColor.rgb*uSunCol*min(1.,lit*2.)*(.18+.95*pow(max(dot(vd,uSunDir),0.),5.)); }`); };
-    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.receiveShadow = !PHONE; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; scene.add(this.mesh);
+    this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.receiveShadow = true; this.mesh.matrixAutoUpdate = false; this.mesh.visible = false; scene.add(this.mesh);
   }
   // r, g, b: colour of the ground it came from; a: thickness; grow: how much wider it gets, in metres.
-  puff(x, y, z, vx, vy, vz, size, grow, life, r, g, b, a) { const p = this.p[(this.next = (this.next + 1) % MAX)]; if (PHONE) { const k = 1 - 0.5 * this.land.chanN(x, z); r *= k; g *= k; b *= k; } Object.assign(p, { x, y, z, vx, vy, vz, s: size, g: grow, life, max: life, r, gg: g, b, a, rot: R() * 6.28, spin: S() * 0.5, k: Math.floor(R() * 4) }); }
+  puff(x, y, z, vx, vy, vz, size, grow, life, r, g, b, a) { const p = this.p[(this.next = (this.next + 1) % MAX)]; Object.assign(p, { x, y, z, vx, vy, vz, s: size, g: grow, life, max: life, r, gg: g, b, a, rot: R() * 6.28, spin: S() * 0.5, k: Math.floor(R() * 4) }); }
   update(dt, camera) {
     const w = U.uWind.value, L = this.live, c = camera.position, drag = Math.exp(-dt * 1.35), wx = 1.0 * w, wz = 0.55 * w; L.length = 0;
     for (const p of this.p) { if (p.life <= dt) { p.life = 0; continue; } p.life -= dt; const t = 1 - p.life / p.max; p.vx = p.vx * drag + wx * (1 - drag); p.vz = p.vz * drag + wz * (1 - drag); p.vy = p.vy * drag + 0.1 * (1 - drag); p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.rot += p.spin * dt * (1 - t * 0.6); p.now = p.s + p.g * (1 - Math.exp(-t * 2.6)); const h = this.land.height(p.x, p.z) + p.now * 0.2; if (p.y < h) p.y += (h - p.y) * Math.min(1, dt * 6); p.t = t; p.d = (p.x - c.x) ** 2 + (p.y - c.y) ** 2 + (p.z - c.z) ** 2; L.push(p); }

@@ -13,6 +13,7 @@ export function vn(x, y) {
 }
 export const fbm = (x, y, o = 4) => { let s = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { s += a * vn(x, y); n += a; a *= 0.5; x = x * 2.03 + 17.1; y = y * 2.03 + 9.7; } return s / n; };
 const ridge = (x, y, o = 4) => { let s = 0, a = 0.5, n = 0; for (let i = 0; i < o; i++) { const q = 1 - Math.abs(vn(x, y) * 2 - 1); s += a * q * q; n += a; a *= 0.5; x = x * 2.1 + 5.3; y = y * 2.1 + 31.7; } return s / n; };
+export const WOB = (x, z) => (vn(x * 0.12 + 5, z * 0.12) - 0.5) * 0.35; // the tracks are not quite straight
 const smoothT = (t) => t * t * (3 - 2 * t);
 
 const PARTS = ['h', 'lat', 'kind', 'riverD', 'surf', 'nrm', 'levels', 'bridgeY'];
@@ -121,7 +122,7 @@ export class Land {
 
   bakeNormals() {
     const { h, nrm } = this;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, a = h[j * N + Math.max(0, i - 1)], b = h[j * N + Math.min(N - 1, i + 1)], c = h[Math.max(0, j - 1) * N + i], d = h[Math.min(N - 1, j + 1) * N + i], x = a - b, z = c - d, l = 1 / Math.hypot(x, 2 * CELL, z), o = k * 4; nrm[o] = 127.5 + 127.5 * x * l; nrm[o + 1] = 127.5 + 127.5 * z * l; nrm[o + 3] = 255; }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i, a = h[j * N + Math.max(0, i - 1)], b = h[j * N + Math.min(N - 1, i + 1)], c = h[Math.max(0, j - 1) * N + i], d = h[Math.min(N - 1, j + 1) * N + i], x = a - b, z = c - d, l = 1 / Math.hypot(x, 2 * CELL, z), o = k * 4; nrm[o] = 127.5 + 127.5 * x * l; nrm[o + 1] = 127.5 + 127.5 * z * l; const la = Math.abs(this.lat[k]); nrm[o + 3] = la < 5.8 ? clamp((la + (this.kind[k] ? WOB(i * CELL - HALF, j * CELL - HALF) * smooth(2.5, 1, la) : 0)) / 6, 0, 1) * 255 : 255; } // last: distance from the middle of the road, 6 m is far
   }
   // Lowest and highest ground in each square, so squares behind the camera can be skipped.
   minmax() {

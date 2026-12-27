@@ -1,0 +1,15 @@
+// Part of try.sh: looks at the screen the way a person would, through the text that Android itself reads from it.
+import { execFileSync } from 'node:child_process'; import { writeFileSync } from 'node:fs';
+const APP = 'io.github.dstepanian.rasputitsa', adb = (...a) => execFileSync('adb', a, { maxBuffer: 64e6 }), sh = (...a) => adb('shell', ...a).toString(), wait = (ms) => new Promise((r) => setTimeout(r, ms)), quiet = (f) => { try { return f(); } catch (e) { return String(e.stdout ?? '') + String(e.stderr ?? e.message); } };
+const shot = (n) => writeFileSync(`out/tried/${n}.png`, adb('exec-out', 'screencap', '-p')), screen = () => { quiet(() => sh('uiautomator', 'dump', '/sdcard/ui.xml')); return quiet(() => sh('cat', '/sdcard/ui.xml')); };
+const find = (xml, word) => { const m = [...xml.matchAll(/<node[^>]*>/g)].map((q) => q[0]).find((q) => new RegExp(`(text|content-desc)="${word}"`).test(q)), b = m?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.slice(1).map(Number); return b && [Math.round((b[0] + b[2]) / 2), Math.round((b[1] + b[3]) / 2)]; };
+const until = async (word, sec) => { const t0 = Date.now(); let xml = ''; while (Date.now() - t0 < sec * 1000) { xml = screen(); const p = find(xml, word); if (p) return { p, s: Math.round((Date.now() - t0) / 1000) }; if (/isn.t responding/.test(xml)) { const w = find(xml, 'Wait'); if (w) sh('input', 'tap', ...w.map(String)); } await wait(1500); } shot('missing-' + word.replace(/\W/g, '')); writeFileSync('out/tried/screen.xml', xml); throw new Error(`"${word}" did not appear in ${sec} seconds`); };
+const tap = (p) => sh('input', 'tap', ...p.map(String)), net = (on) => { quiet(() => sh('cmd', 'connectivity', 'airplane-mode', on ? 'disable' : 'enable')); }, open = () => { sh('am', 'force-stop', APP); sh('logcat', '-c'); console.log(sh('am', 'start', '-W', '-n', `${APP}/.GameActivity`).match(/Status.*|TotalTime.*/g)?.join(' ')); };
+let bad = 0; const play = async (name, first) => {
+  open(); const t = await until(first ? 'Start driving' : 'Continue', 240); shot(`${name}-title`); console.log(`${name}: title after ${t.s} s`); tap(t.p); const go = await until('Go', 90); await wait(4000); sh('input', 'swipe', ...[...go.p, ...go.p, 9000].map(String)); await wait(500); shot(`${name}-drive`);
+  sh('input', 'keyevent', 'BACK'); const on = await until('Drive on', 60); shot(`${name}-menu`); console.log(`${name}: driving, and Back opens the menu`); tap(on.p); await wait(1500);
+  const log = quiet(() => sh('logcat', '-d')); writeFileSync(`out/tried/${name}.log`, log); const lines = log.split('\n').filter((l) => /chromium.*(CONSOLE|ERROR)|FATAL EXCEPTION|AndroidRuntime.*E/.test(l)); console.log(`${name}: page and app messages\n${lines.slice(0, 15).join('\n') || 'none'}`); if (/FATAL EXCEPTION/.test(log)) bad = 1;
+};
+await wait(5000); net(false); await wait(3000); await play('offline', true); net(true); await wait(15000);
+try { await play('online', false); } catch (e) { console.log('online:', e.message); bad ||= process.env.ONLINE === 'must' ? 1 : 0; }
+process.exit(bad);

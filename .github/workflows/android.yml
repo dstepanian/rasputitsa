@@ -1,0 +1,46 @@
+# Builds the Android app and tries it on a simulated phone. The result has no signature yet: `npm run apk` signs and publishes it from the owner's computer.
+name: Android app
+on:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Start the simulated phone in the background
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          nohup bash android/phone.sh > phone.log 2>&1 &
+      - run: npm ci
+      - run: npm run build
+      - run: bash android/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned
+          path: |
+            android/out/Rasputitsa-unsigned.apk
+            android/out/apksigner.jar
+      - name: Try it on the simulated phone
+        run: bash android/try.sh
+      - if: always()
+        run: tail -n 30 phone.log
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: tried
+          path: android/out/tried

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The picture fills the part of the icon that every phone shows; the paper colour goes on around it. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/paper" />
+    <foreground><inset android:drawable="@drawable/route" android:inset="16.6%" /></foreground>
+</adaptive-icon>

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Installs the app on the simulated phone and opens it, first without internet, then with it. Pictures and the phone's own notes go to android/out/tried.
+set -euo pipefail
+cd "$(dirname "$0")"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+BT="$ANDROID_HOME/build-tools/35.0.0" APP=io.github.dstepanian.rasputitsa; mkdir -p out/tried
+[ -f out/test.p12 ] || keytool -genkeypair -keystore out/test.p12 -storetype PKCS12 -storepass android -alias test -keyalg RSA -keysize 2048 -validity 30 -dname CN=test # for this test only
+"$BT/apksigner" sign --ks out/test.p12 --ks-pass pass:android --out out/test.apk out/Rasputitsa-unsigned.apk
+"$BT/aapt2" dump badging out/test.apk | head -8
+timeout 600 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
+adb install -r out/test.apk
+node try.mjs

@@ -61,9 +61,10 @@ Gamepads work, and touch buttons appear when you touch the screen.
 
 Phones and tablets get their own layout and a lighter picture of the same valley. Hold the phone sideways.
 
-- Left thumb: slide on the bar to steer. Above it are **Car** (drive mode, locks, tyres, horn, back 20 m, to the road) and **Winch**.
-- Right thumb: **Go**, **Brake** (then reverse) and **Hand**. The thumb can roll from one pedal to the other.
-- Winch: tap once to mark a tree, tap again to hook it, then hold **Pull in**. **Other tree** picks another one.
+- Left thumb: slide on the line to steer.
+- Right thumb: **Go** and **Brake** (then reverse). The thumb can roll from one to the other.
+- Top left: the menu, the view, and the drive mode (**4H**). Behind the drive mode button are the locks, tyres, winch, lamps, handbrake, horn, back 20 m and to the road.
+- Winch: it marks a tree, and **Hook** and **Other tree** appear above the steering (by themselves when you are stuck). Once hooked, hold **Pull in**.
 - Drag on the picture to look around, two fingers to come closer. Tap the small map for the big one.
 - Picture quality sets itself. Settings has 30 or 60 pictures a second and full screen.
 

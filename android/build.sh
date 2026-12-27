@@ -4,7 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 API=35 BT="$ANDROID_HOME/build-tools/35.0.0" JAR="$ANDROID_HOME/platforms/android-35/android.jar"
-[ -f "$JAR" ] && [ -x "$BT/aapt2" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$API" "build-tools;35.0.0" > /dev/null
+[ -f "$JAR" ] && [ -x "$BT/aapt2" ] || (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-$API" "build-tools;35.0.0" > /dev/null
 CODE=$(git rev-list --count HEAD) NAME=$(node -p "require('../package.json').version")
 rm -rf out && mkdir -p out/res/drawable-nodpi out/res/mipmap-xxxhdpi out/assets/game out/classes
 cp -r res/. out/res/ && cp ../public/phone/icon-mask.png out/res/drawable-nodpi/route.png && cp ../public/phone/icon-192.png out/res/mipmap-xxxhdpi/icon.png

@@ -9,5 +9,7 @@ BT="$ANDROID_HOME/build-tools/35.0.0" APP=io.github.dstepanian.rasputitsa; mkdir
 "$BT/aapt2" dump badging out/test.apk | head -8
 timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do [ ! -e /tmp/phone.gone ] || { echo "The simulated phone did not start"; exit 1; }; sleep 2; done'
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
+adb shell settings put secure immersive_mode_confirmations confirmed # Android's own "Viewing full screen" note, shown once on every phone
+adb shell wm size 540x1200 && adb shell wm density 210 # fewer dots to draw without a graphics card
 adb install -r out/test.apk
 node try.mjs

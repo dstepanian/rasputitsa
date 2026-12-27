@@ -20,6 +20,7 @@ export class Terrain extends Land {
   latAt(x, z) { const i = clamp(Math.round((x + HALF) / CELL), 0, N - 1), j = clamp(Math.round((z + HALF) / CELL), 0, N - 1); return this.lat[j * N + i]; }
   kindAt(x, z) { const i = clamp(Math.round((x + HALF) / CELL), 0, N - 1), j = clamp(Math.round((z + HALF) / CELL), 0, N - 1); return Math.abs(this.lat[j * N + i]) < 3.4 ? this.kind[j * N + i] : 0; }
   chan(c, x, z) { const px = clamp(x + HALF, 0, S - 1.001), pz = clamp(z + HALF, 0, S - 1.001), i = px | 0, j = pz | 0, u = px - i, v = pz - j, k = (j * S + i) * 4 + c, s = this.surf; return ((s[k] * (1 - u) + s[k + 4] * u) * (1 - v) + (s[k + S * 4] * (1 - u) + s[k + S * 4 + 4] * u) * v) / 255; }
+  chanN(x, z) { return this.canopy[clamp(Math.round(z + HALF), 0, S - 1) * S + clamp(Math.round(x + HALF), 0, S - 1)] / 255; } // shade under the trees
   mud(x, z) { return this.chan(1, x, z) * 0.82 * (0.45 + 0.55 * this.wet); } // depth of soft ground in metres
   river(x, z) { return this.riverD[clamp(Math.round(z + HALF), 0, S - 1) * S + clamp(Math.round(x + HALF), 0, S - 1)]; }
   // Water surface over a point, or -1e9 on dry land.

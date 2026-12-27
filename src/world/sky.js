@@ -12,12 +12,12 @@ const TIMES = {
   night: { az: 2.4, el: 0.62, sun: 0x8fb0e0, sunI: 0.62, top: 0x0a1222, low: 0x1c2a40, mist: 0x162132, glow: 0x24364e, hemi: [0x5a7498, 0x2a2a2c], hemiI: 1.35, env: 0.4, fog: 0.0046, exp: 1.6 },
 };
 const SKIES = {
-  clear: { cloud: 0.25, sun: 1, grey: 0, fog: 1, rain: 0, wet: 0.35, wind: 0.5 },
+  clear: { cloud: 0.25, sun: 1, grey: 0, fog: 1, rain: 0, wet: 0.06, wind: 0.5 },
   overcast: { cloud: 0.95, sun: 0.2, grey: 0.72, fog: 1.3, rain: 0, wet: 0.75, wind: 0.8 },
   rain: { cloud: 1, sun: 0.07, grey: 0.9, fog: 1.75, rain: 1, wet: 1, wind: 1.25 },
   mist: { cloud: 0.5, sun: 0.8, grey: 0.2, fog: 3.0, rain: 0, wet: 0.8, wind: 0.25 },
 };
-export const TIME_NAMES = { dawn: 'Early morning', day: 'Midday', dusk: 'Evening', night: 'Night' }, SKY_NAMES = { clear: 'Clear', overcast: 'Overcast', rain: 'Rain', mist: 'Mist' };
+export const TIME_NAMES = { dawn: 'Early morning', day: 'Midday', dusk: 'Evening', night: 'Night' }, SKY_NAMES = { clear: 'Clear and dry', overcast: 'Overcast', rain: 'Rain', mist: 'Mist' };
 
 export class Sky {
   constructor(scene, renderer) {
@@ -57,7 +57,7 @@ export class Sky {
   }
   update(dt, focus) {
     const g = this.goal(), c = this.cur, k = 1 - Math.exp(-dt * 0.35); let far = 0;
-    for (const q in g) { if (typeof g[q] === 'number') { far += Math.abs(g[q] - c[q]) / (Math.abs(g[q]) + 0.1); c[q] = lerp(c[q], g[q], k); } else c[q].lerp(g[q], k); }
+    for (const q in g) { if (q === 'wet') c.wet = lerp(c.wet, g.wet, 1 - Math.exp(-dt * (g.wet > c.wet ? 0.15 : 0.03))); /* roads soak quickly and dry slowly */ else if (typeof g[q] === 'number') { far += Math.abs(g[q] - c[q]) / (Math.abs(g[q]) + 0.1); c[q] = lerp(c[q], g[q], k); } else c[q].lerp(g[q], k); }
     this.envAge += dt; this.apply(far > 0.05 && this.envAge > (PHONE ? 5 : 1.5));
     // Move the shadow window in whole texels, otherwise edges crawl.
     const s = this.sun, px = (this.span * 2) / s.shadow.mapSize.x, d = U.uSunDir.value; V.copy(focus); const right = A.set(-d.z, 0, d.x).normalize(), up = B.crossVectors(d, right), a = Math.round(V.dot(right) / px) * px, b = Math.round(V.dot(up) / px) * px, f = V.dot(d); V.copy(right).multiplyScalar(a).addScaledVector(up, b).addScaledVector(d, f); s.target.position.copy(V); s.position.copy(V).addScaledVector(d, 130); s.target.updateMatrixWorld();

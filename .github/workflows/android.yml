@@ -13,6 +13,10 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        net: [offline, online]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,18 +33,19 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: bash android/build.sh
-      - uses: actions/upload-artifact@v7
+      - if: matrix.net == 'offline'
+        uses: actions/upload-artifact@v7
         with:
           name: unsigned
           path: |
             android/out/Rasputitsa-unsigned.apk
             android/out/apksigner.jar
       - name: Try it on the simulated phone
-        run: bash android/try.sh
+        run: bash android/try.sh ${{ matrix.net }}
       - if: always()
         run: tail -n 30 phone.log
       - if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: tried
+          name: tried-${{ matrix.net }}
           path: android/out/tried

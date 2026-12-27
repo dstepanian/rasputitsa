@@ -1,18 +1,23 @@
 import * as THREE from 'three';
-import { U, addShared } from '../world/shared.js';
+import { U, addShared, NOISE3 } from '../world/shared.js';
+import { PHONE } from '../game/device.js';
 // Mud that builds up on the outside of a car, rain on its paint and drops on its glass.
 export const mudState = () => ({ uMud: { value: new THREE.Vector4(0.1, 0.1, 1, 0) }, uMudC: { value: new THREE.Color(0.105, 0.068, 0.042) }, uArch: { value: new THREE.Vector4(1.2, -1.2, 0.8, 0.5) }, uWipe: { value: 0 } }); // amount on the body, on the wheels, how wet, water line
 
-const NOISE = /* glsl */`
+const NOISE = PHONE ? 'float h3(vec3 p){ p=fract(p*.3183099+vec3(.71,.113,.419)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }\n' + NOISE3 : /* glsl */`
 float h3(vec3 p){ p=fract(p*.3183099+vec3(.71,.113,.419)); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float n3(vec3 p){ vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z); }`;
 
+// The packed car of a phone: the same mud, but the kind of surface comes from the corner it is on, and there is no fine relief.
+const one = (f) => { const a = f.indexOf('{ float far=length(vViewPosition)'), b = f.indexOf('gBead=0.; }') + 11; return f.slice(0, a) + `{ gM=gH=gBead=0.; if(vK.z>.2){ vec3 p=vL; float n=n3(p*2.7+3.)*.5+n3(p*8.3)*.5,a; if(vK.z>.75){ a=uMud.y; gM=smoothstep(.78-a*.90,.90-a*.775,n+.12*smoothstep(.2,.36,length(p.xy)))*smoothstep(0.,.12,a); }
+    else { vec2 u=p.xy-vec2(uArch.x-.52,.72),v=p.xy-vec2(uArch.y-.50,.74); float low=smoothstep(1.45,.30,p.y),arch=max(exp(-dot(u,u)*4.2),exp(-dot(v,v)*4.2)),back=smoothstep(uArch.y-.4,uArch.y-.8,p.x)*.35; a=uMud.x*(.10+.95*low+.55*arch+back); gM=smoothstep(.80-a*.62,.90-a*.44,n)*smoothstep(0.,.10,a); gM=max(gM,smoothstep(.93-a*.16,.96-a*.15,n3(p*47.))*smoothstep(.05,.3,a)*.7); }
+    diffuseColor.rgb=mix(diffuseColor.rgb*mix(1.,.86,uWet*.6),uMudC*(.72+.62*n)*mix(1.75,1.,uMud.z),gM*.97); } }` + f.slice(b).replace(/#include <normal_fragment_maps>\s*\{ vec3 vp=[\s\S]*?-g\); \}/, '#include <normal_fragment_maps>').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vK.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vK.y;'); };
 export function muddy(src, st, kind = 'body') {
   const m = src.clone(), phys = m.isMeshPhysicalMaterial; m.customProgramCacheKey = () => 'mud-' + kind;
   m.onBeforeCompile = (s) => {
-    addShared(s, ['uWet', 'uTime', 'uRain']); Object.assign(s.uniforms, st);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
+    addShared(s, ['uWet', 'uTime', 'uRain']); if (PHONE) s.uniforms.tNo = U.tNo; Object.assign(s.uniforms, st);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;'); if (kind === 'one') s.vertexShader = s.vertexShader.replace('varying vec3 vL;', 'varying vec3 vL,vK; attribute vec4 aK;').replace('vL=position;', 'vL=position; vK=aK.xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}${kind === 'one' ? '\nvarying vec3 vK;' : ''}
       varying vec3 vL; uniform vec4 uMud,uArch; uniform vec3 uMudC; uniform float uWet,uTime,uRain; float gM,gH,gBead;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float far=length(vViewPosition),fine=smoothstep(26.,6.,far); vec3 p=vL; float n=n3(p*2.7+3.)*.42+n3(p*8.3)*.33+n3(p*vec3(21.,23.,21.))*.25;
@@ -26,6 +31,7 @@ export function muddy(src, st, kind = 'body') {
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-gM;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         { vec3 vp=-vViewPosition,dx=dFdx(vp),dy=dFdy(vp),r1=cross(dy,normal),r2=cross(normal,dx); float det=dot(dx,r1); vec2 dh=vec2(dFdx(gH),dFdy(gH))*.011; vec3 g=sign(det)*(dh.x*r1+dh.y*r2); normal=normalize(max(abs(det),1e-9)*normal-g); }`);
+    if (kind === 'one') s.fragmentShader = one(s.fragmentShader);
     if (phys) s.fragmentShader = s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-gM;\n#endif');
   };
   return m;
@@ -34,7 +40,7 @@ export function muddy(src, st, kind = 'body') {
 // Window glass: rain drops that sit, slide and are swept off the windscreen by the wipers.
 export function wetGlass(src, st, screen) {
   const m = src.clone(); m.customProgramCacheKey = () => 'wetglass'; m.onBeforeCompile = (s) => {
-    addShared(s, ['uTime', 'uRain']); Object.assign(s.uniforms, st, { uScr: { value: new THREE.Vector4(...screen) } }); // x of the windscreen foot, its height span, wiper reach
+    addShared(s, ['uTime', 'uRain']); if (PHONE) s.uniforms.tNo = U.tNo; Object.assign(s.uniforms, st, { uScr: { value: new THREE.Vector4(...screen) } }); // x of the windscreen foot, its height span, wiper reach
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${NOISE}
       varying vec3 vL; uniform vec4 uMud,uScr; uniform vec3 uMudC; uniform float uTime,uRain,uWipe; float gD; vec2 gDn; float gS;

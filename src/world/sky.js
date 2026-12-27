@@ -22,11 +22,11 @@ export const TIME_NAMES = { dawn: 'Early morning', day: 'Midday', dusk: 'Evening
 export class Sky {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer; this.u = { uTop: { value: C(0) }, uLow: { value: C(0) }, uCloud: { value: 0 }, uCloudCol: { value: C(0) }, uSunVis: { value: 1 }, uTree: { value: 0 } };
-    const mat = (this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { ...this.u, uTime: U.uTime, uFogA: U.uFogA, uFogB: U.uFogB, uFogP: U.uFogP, uSunDir: U.uSunDir, uSunCol: U.uSunCol },
+    const mat = (this.mat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { ...this.u, ...(PHONE ? { tNo: U.tNo } : {}), uTime: U.uTime, uFogA: U.uFogA, uFogB: U.uFogB, uFogP: U.uFogP, uSunDir: U.uSunDir, uSunCol: U.uSunCol },
       vertexShader: 'varying vec3 vD; void main(){ vD=(modelMatrix*vec4(position,0.)).xyz; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*vD,1.); gl_Position=p.xyww; }',
       fragmentShader: `precision highp float; varying vec3 vD; uniform vec3 uTop,uLow,uCloudCol,uSunCol; uniform float uCloud,uTime,uSunVis,uTree; ${FOG_GLSL}
-        float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
-        float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<5;i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
+        float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } ${PHONE ? 'uniform sampler2D tNo; float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return texture2D(tNo,(i+f+.5)/128.).r; }' : 'float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }'}
+        float fb(vec2 p){ float s=0.,a=.5; for(int i=0;i<${PHONE ? 3 : 5};i++){ s+=a*n(p); p=p*2.03+7.1; a*=.5; } return s; }
         void main(){ vec3 d=normalize(vD); float y=max(d.y,0.); vec3 c=mix(uLow,uTop,pow(y,.55)); float s=max(dot(d,uSunDir),0.);
           c+=uSunCol*(pow(s,900.)*14.+pow(s,60.)*.28)*uSunVis; if(uSunDir.y>.55&&uTop.b<.1){ vec2 st=d.xz/(abs(d.y)+.4)*90.; float q=h(floor(st)); c+=step(.9965,q)*vec3(.7,.8,1.)*smoothstep(.5,.0,length(fract(st)-.5))*(1.-uCloud)*y*1.4; }
           if(d.y>.01){ vec2 p=d.xz/(d.y+.16); float f=fb(p*.9+uTime*.006)+.35*fb(p*3.1-uTime*.01)-.18; float k=smoothstep(1.-uCloud*.95,1.25-uCloud*.75,f+.35); vec3 cc=uCloudCol*(.72+.55*fb(p*1.7+3.))+uSunCol*pow(s,6.)*.3*uSunVis; c=mix(c,cc,k*smoothstep(.0,.16,d.y)); }
@@ -50,7 +50,8 @@ export class Sky {
   apply(env) {
     const c = this.cur, u = this.u; U.uSunDir.value.copy(c.dir).normalize(); U.uSunCol.value.copy(c.sun).multiplyScalar(c.sunI * 0.2); U.uFogA.value.copy(c.mist); U.uFogB.value.copy(c.glow); U.uFogP.value.set(c.fog, 0.028, 24, 7); U.uRain.value = c.rain; U.uWet.value = c.wet; U.uWind.value = c.wind;
     u.uTop.value.copy(c.top); u.uLow.value.copy(c.low); u.uCloud.value = c.cloud; u.uCloudCol.value.copy(c.low).lerp(c.top, 0.35).multiplyScalar(0.95); u.uSunVis.value = c.vis;
-    this.sun.color.copy(c.sun); this.sun.intensity = c.sunI; this.hemi.color.copy(c.h0); this.hemi.groundColor.copy(c.h1); this.hemi.intensity = c.hemiI; this.scene.environmentIntensity = c.env * 1.6; this.exposure = c.exp;
+    this.sun.color.copy(c.sun); this.sun.intensity = c.sunI; this.hemi.color.copy(c.h0); this.hemi.groundColor.copy(c.h1); this.hemi.intensity = c.hemiI; this.scene.environmentIntensity = c.env * 1.6; this.exposure = c.exp; if (PHONE) { U.uSunL.value.copy(this.sun.color).multiplyScalar(c.sunI); U.uHemA.value.copy(c.h0).multiplyScalar(c.hemiI); U.uHemB.value.copy(c.h1).multiplyScalar(c.hemiI); }
+    if (PHONE) { const k = this.plain ? 0 : c.env * 1.6; U.uSkyC.value.copy(c.top).lerp(u.uCloudCol.value, 0.35 + 0.5 * c.cloud).lerp(c.mist, 0.35); U.uAmbA.value.copy(U.uSkyC.value).lerp(c.mist, 0.3).multiplyScalar(k * 0.82); U.uAmbB.value.copy(c.mist).multiplyScalar(k * 0.2); }
     if (this.plain) { this.hemi.intensity += c.env * 1.1; return; }
     if (env) { this.u.uTree.value = 1; const rt = this.pm.fromScene(this.envScene, 0, 0.1, 100, { size: PHONE ? 64 : 256 }); this.u.uTree.value = 0; this.env?.dispose(); this.env = rt; this.scene.environment = rt.texture; this.envAge = 0; }
   }

@@ -93,7 +93,7 @@ To see the phone version on a computer, add `?phone=1` to the address.
 - `src/fx` mud, spray, rain and lamps
 - `src/game` input, cameras, sound, orders, saving
 - `src/ui` display, map, menus, touch buttons; `pad.js` and `phone.css` are the phone layout
-- `src/game/pace.js`, `src/fx/post-phone.js`, `src/cars/lite.js` make the picture light enough for phones
+- `src/game/pace.js`, `src/fx/post-phone.js`, `src/cars/lite.js` make the picture light enough for phones; `src/world/land.js` works out the valley, on phones on a second processor core (`land-worker.js`)
 - `src/sw.js` keeps a copy of the game on the device for playing without internet; `vite.config.js` fills in its list of files
 - `src/game/install.js`, `src/ui/qr.js` installing, and the code for the phone camera
 - `android` the Android app: a full-screen window with the game and its files inside

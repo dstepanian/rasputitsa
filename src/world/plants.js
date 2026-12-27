@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { rng } from '../util.js';
-import { addShared, LAND } from './shared.js';
+import { addShared, LAND, cornerLit } from './shared.js';
 import { HALF, SIZE } from './map.js';
 import { PHONE } from '../game/device.js';
 
@@ -44,7 +44,7 @@ export class Plants {
           q.xz+=uWind*hh*.09*vec2(sin(uTime*2.1+at.x*.9+at.y*.4),cos(uTime*1.7+at.y*.8)); q.y-=crush*hh*.7;
           vec3 transformed=sc<.02?vec3(at.x,-500.,at.y):vec3(at.x,gyy-.03,at.y)+q; vS=aS*mix(1.,.62,can)*(.8+.4*r3); vT=vec3(1.+.16*(r4-.5),1.,1.+.1*(r3-.5)); vec3 vWp=transformed;`);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vS; varying vec3 vT; uniform float uWet; uniform vec3 uSunCol;').replace('#include <color_fragment>', 'diffuseColor.rgb*=1.75*vS*vT*mix(1.,.8,uWet);').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
-          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 vd=(vec4(normalize(-vViewPosition),0.)*viewMatrix).xyz; reflectedLight.directDiffuse+=diffuseColor.rgb*uSunCol*pow(max(dot(vd,uSunDir),0.),4.)*1.1; }');
+          .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ vec3 vd=(vec4(normalize(-vViewPosition),0.)*viewMatrix).xyz; reflectedLight.directDiffuse+=diffuseColor.rgb*uSunCol*pow(max(dot(vd,uSunDir),0.),4.)*1.1; }'); if (PHONE) { s.fragmentShader = s.fragmentShader.replace('{ vec3 vd=(vec4(normalize(-vViewPosition),0.)*viewMatrix).xyz; reflectedLight.directDiffuse+=diffuseColor.rgb*uSunCol*pow(max(dot(vd,uSunDir),0.),4.)*1.1; }', ''); cornerLit(s, 'vLit+=uSunCol*pow(max(dot(rd,uSunDir),0.),4.)*1.1;', '*.8'); }
       };
       const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; if (PHONE) mesh.renderOrder = 1; scene.add(mesh); return { ...p, mesh, m, full: n * n, reach, cells };
     });

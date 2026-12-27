@@ -4,13 +4,16 @@ import { Builder, MATS } from '../cars/builder.js';
 import { PROPS } from './oldprops.js';
 import { text } from '../textures.js';
 import { rng, lerp } from '../util.js';
-import { addShared } from './shared.js';
+import { addShared, cheap, NOISE3, U } from './shared.js';
+import { PHONE } from '../game/device.js';
 import { placeById as AT, FORD, BOG, ROADS, riverLevel } from './map.js';
 
 const Hx = Math.PI / 2, WOOD = 0x6e5a45, GREY = 0x8b8175, LOG = 0x5f4a38;
 const patched = new Map();
 // Painted boards and logs get grain, streaks and rain, so big plain shapes do not look like plastic.
+const grain = (s) => { s.uniforms.tNo = U.tNo; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform float uWet; ${NOISE3}`).replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb*=(.62+.76*(n3(vWp*vec3(3.1,1.3,3.1))*.6+n3(vWp*vec3(17.,5.,17.))*.4))*mix(1.,.66,uWet);'); };
 function worldly(m) {
+  if (PHONE) return m.isMeshBasicMaterial ? m : m.vertexColors ? cheap(m.side === THREE.DoubleSide ? MATS.flat : MATS.matte, 'grain', grain, ['uWet']) : cheap(m); /* one paint for everything, so a whole place is one or two pieces */
   if (patched.has(m) || !m.vertexColors || m.isMeshBasicMaterial) return patched.get(m) ?? m; const c = m.clone(); c.customProgramCacheKey = () => 'worldly'; c.onBeforeCompile = (s) => { addShared(s, ['uWet']);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWp=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vWp; uniform float uWet; float gN;
@@ -21,8 +24,8 @@ function worldly(m) {
 
 class Site { // everything at one spot, merged into a few draw calls
   constructor(scene, x, z, R) { this.scene = scene; this.x = x; this.z = z; this.R = R; this.by = new Map(); this.group = new THREE.Group(); }
-  add(obj, x, y, z, yaw = 0, sc = 1) { obj.position.set(x, y, z); obj.rotation.y = yaw; obj.scale.setScalar(sc); obj.updateMatrixWorld(true); obj.traverse((o) => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), m = worldly(o.material); if (!this.by.has(m)) this.by.set(m, { list: [], shadow: o.castShadow || !!o.material.map }); this.by.get(m).list.push(g); }); return obj; }
-  done() { for (const [m, { list, shadow }] of this.by) { const g = mergeGeometries(list); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.castShadow = shadow && m !== MATS.glow; o.receiveShadow = m !== MATS.glow; o.matrixAutoUpdate = false; this.group.add(o); } this.by.clear(); this.scene.add(this.group); }
+  add(obj, x, y, z, yaw = 0, sc = 1) { obj.position.set(x, y, z); obj.rotation.y = yaw; obj.scale.setScalar(sc); obj.updateMatrixWorld(true); const cell = PHONE ? Math.floor(x / 26) * 1000 + Math.floor(z / 26) : 0; obj.traverse((o) => { if (!o.isMesh) return; const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), m = worldly(o.material), k = PHONE ? m.uuid + cell : m; if (!this.by.has(k)) this.by.set(k, { m, list: [], shadow: o.castShadow || !!o.material.map }); this.by.get(k).list.push(g); }); return obj; } // phones: in blocks of 26 m, so what is out of sight is left out
+  done() { for (const { m, list, shadow } of this.by.values()) { const g = mergeGeometries(list); g.computeBoundingSphere(); const o = new THREE.Mesh(g, m); o.castShadow = shadow && m !== MATS.glow; o.receiveShadow = m !== MATS.glow; o.matrixAutoUpdate = false; this.group.add(o); } this.by.clear(); this.scene.add(this.group); }
 }
 
 const board = (str, w, h, o = {}) => { const g = new THREE.Group(), t = text(str, { w: 512, h: Math.round((512 * h) / w), bg: o.bg ?? '#cfc3a4', fg: o.fg ?? '#2b2620', font: o.font ?? `700 ${o.px ?? 92}px "PT Sans Narrow","Arial Narrow",Arial`, border: o.border ?? 6, worn: o.worn ?? 60 }), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 })); m.castShadow = false; const b = new Builder(); b.box(w + 0.05, h + 0.05, 0.035, 0, 0, -0.02, o.back ?? 0x6b5b48); g.add(b.build(MATS), m); return g; };
@@ -95,7 +98,7 @@ export class Props {
       const down = [5, 6, 7, 10, 13, 15, 16]; for (const ri of down) { const r = ROADS[ri], st = S(r.pts[r.pts.length >> 1][0], r.pts[r.pts.length >> 1][1], 260); for (let i = 60; i < r.pts.length - 60; i += 90 + Math.floor(q() * 90)) { const a = r.pts[i], b = r.pts[i + 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), sd = q() < 0.5 ? -1 : 1, x = a[0] - ((b[1] - a[1]) / l) * sd * 7.2, z = a[1] + ((b[0] - a[0]) / l) * sd * 7.2, yaw = Math.atan2(-(b[1] - a[1]), b[0] - a[0]) + (q() - 0.5) * 0.5, L = 4 + q() * 4, y0 = H(x + Math.cos(yaw) * L * 0.5, z - Math.sin(yaw) * L * 0.5), y1 = H(x - Math.cos(yaw) * L * 0.5, z + Math.sin(yaw) * L * 0.5), t = new Builder(), rr = 0.16 + q() * 0.14; if (terrain.water(x, z) > -1e8) continue; t.bar([L * 0.5, y0 + rr * 0.6, 0], [-L * 0.5, y1 + rr * 0.6, 0], rr, 0x5d5040, 'matte', 12); for (let j = 0; j < 5; j++) t.ball(rr * 0.8, (q() - 0.5) * L * 0.8, lerp(y1, y0, 0.5) + rr * 1.2, (q() - 0.5) * 0.1, 0x55662a, 'matte', 2.2, 0.5, 1.1, 8); st.add(t.build(MATS), x, 0, z, yaw); world.box(x, z, yaw, L * 0.5, rr, Math.min(y0, y1) - 1, Math.max(y0, y1) + rr * 1.6); } }
     }
     for (const s of this.sites) s.done();
-    for (const f of this.fires) { const l = new THREE.PointLight(0xff8a3a, 10, 16, 1.7); l.position.set(f[0], f[1] + 0.5, f[2]); l.visible = false; scene.add(l); f.light = l; } for (const p of this.lamps) { const l = new THREE.PointLight(0xffcf8a, 0, 26, 1.5); l.position.set(...p); l.visible = false; scene.add(l); p.light = l; }
+    if (!PHONE) { for (const f of this.fires) { const l = new THREE.PointLight(0xff8a3a, 10, 16, 1.7); l.position.set(f[0], f[1] + 0.5, f[2]); l.visible = false; scene.add(l); f.light = l; } for (const p of this.lamps) { const l = new THREE.PointLight(0xffcf8a, 0, 26, 1.5); l.position.set(...p); l.visible = false; scene.add(l); p.light = l; } }
   }
   // Poles with sagging wires.
   line(s, pts, world, forest) { pts.forEach(([x, z], i) => { const n = pts[i + 1], p = pts[i - 1], d = n ?? [2 * x - p[0], 2 * z - p[1]], yaw = Math.atan2(-(d[1] - z), d[0] - x), b = new Builder(), y = this.t.height(x, z); b.cyl(0.09, 0.13, 7.9, 0, 3.55, 0, 0x5c4a38); b.box(0.09, 0.09, 1.5, 0, 6.8, 0, 0x5c4a38); for (const q of [-0.62, 0.62]) b.cyl(0.035, 0.05, 0.13, 0, 6.92, q, 0xdfe5e0, 'lens'); if (n) { const L = Math.hypot(n[0] - x, n[1] - z), dy = this.t.height(n[0], n[1]) - y; for (const q of [-0.62, 0.62]) { const w = []; for (let k = 0; k <= 8; k++) { const t = k / 8; w.push([t * L, 6.97 + dy * t - 2.6 * t * (1 - t), q]); } b.tube(w, 0.011, 0x1c1c1c, 'rubber', 3); } } s.add(b.build(MATS), x, y, z, yaw); world.circle(x, z, 0.13, y - 1, y + 7); forest.clear(x, z, 3); }); }
@@ -111,6 +114,7 @@ export class Props {
   update(dt, focus, parts, dark, time) {
     for (const s of this.sites) { const d = Math.hypot(s.x - focus.x, s.z - focus.z); s.group.visible = d < s.R + 420; }
     this.acc = (this.acc ?? 0) + dt; if (this.acc > 0.22) { this.acc = 0; for (const p of this.smoke) if (Math.hypot(p[0] - focus.x, p[2] - focus.z) < 170) parts.emit(0, p[0], p[1], p[2], 0.25 + (Math.random() - 0.5) * 0.2, 0.75, (Math.random() - 0.5) * 0.25, 0.3, 2.6, 5.5, 0.62, 0.63, 0.65, 0.17); }
+    if (PHONE) { let best = 1e9, F = null, fire = false; for (const f of this.fires) { const d = Math.hypot(f[0] - focus.x, f[2] - focus.z); if (d < 60 && d < best) { best = d; F = f; fire = true; } } if (dark > 0.55) for (const p of this.lamps) { const d = Math.hypot(p[0] - focus.x, p[2] - focus.z); if (d < 90 && d < best) { best = d; F = p; fire = false; } } if (!F) U.uFireC.value.setScalar(0); else if (fire) { U.uFireP.value.set(F[0], F[1] + 0.5, F[2], 16); U.uFireC.value.setHex(0xff8a3a).multiplyScalar(7 + 2.5 * Math.sin(time * 11) * Math.sin(time * 7.3)); } else { U.uFireP.value.set(F[0], F[1], F[2], 26); U.uFireC.value.setHex(0xffcf8a).multiplyScalar(26); } return; }
     for (const f of this.fires) { const on = Math.hypot(f[0] - focus.x, f[2] - focus.z) < 60; f.light.visible = on; if (on) f.light.intensity = 7 + 2.5 * Math.sin(time * 11) * Math.sin(time * 7.3); } for (const p of this.lamps) { const on = dark > 0.55 && Math.hypot(p[0] - focus.x, p[2] - focus.z) < 90; p.light.visible = on; p.light.intensity = 26; }
   }
 }

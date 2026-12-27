@@ -7,7 +7,7 @@ BT="$ANDROID_HOME/build-tools/35.0.0" APP=io.github.dstepanian.rasputitsa; mkdir
 [ -f out/test.p12 ] || keytool -genkeypair -keystore out/test.p12 -storetype PKCS12 -storepass android -alias test -keyalg RSA -keysize 2048 -validity 30 -dname CN=test # for this test only
 "$BT/apksigner" sign --ks out/test.p12 --ks-pass pass:android --out out/test.apk out/Rasputitsa-unsigned.apk
 "$BT/aapt2" dump badging out/test.apk | head -8
-timeout 300 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do [ ! -e /tmp/phone.gone ] || { echo "The simulated phone did not start"; exit 1; }; sleep 2; done'
 adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true
 adb install -r out/test.apk
 node try.mjs
